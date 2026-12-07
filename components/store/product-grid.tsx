@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { PRODUCT_CATEGORIES } from '@/lib/categories'
+import { Search } from 'lucide-react'
+import { PRODUCT_CATEGORIES, categoryLabel } from '@/lib/categories'
 
 type Product = { id: number; name: string; category: string; price: number; imageUrl: string | null; variants: { color: string }[] }
 
@@ -11,32 +12,79 @@ export function ProductGrid({ products, initialCategory = '' }: { products: Prod
   const [category, setCategory] = useState(initialCategory)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('newest')
+  // Only offer categories that currently have products, so no chip leads to an empty page.
+  const categories = useMemo(() => PRODUCT_CATEGORIES.filter((value) => products.some((product) => product.category === value)), [products])
   const visible = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('ar')
     const filtered = products.filter((product) =>
       (!category || product.category === category) &&
-      (!search.trim() || `${product.name} ${product.category} ${product.variants.map((v) => v.color).join(' ')}`.toLocaleLowerCase('ar').includes(search.trim().toLocaleLowerCase('ar'))),
+      (!query || `${product.name} ${product.category} ${categoryLabel(product.category)} ${product.variants.map((v) => v.color).join(' ')}`.toLocaleLowerCase('ar').includes(query)),
     )
     if (sort === 'price-asc') return [...filtered].sort((a, b) => a.price - b.price)
     if (sort === 'price-desc') return [...filtered].sort((a, b) => b.price - a.price)
     return filtered
   }, [products, category, search, sort])
+  const reset = () => { setCategory(''); setSearch('') }
 
-  return <div>
-    <div className="mb-6 space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <label className="relative flex-1"><span className="sr-only">ابحثي عن منتج</span><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحثي عن عباية، ثوب أو لون..." className="h-11 w-full rounded-full border border-[#dfd1c1] bg-white px-5 text-sm text-[#433326] placeholder:text-[#a99485] outline-none transition focus:border-[#b28b61] focus:ring-2 focus:ring-[#b28b61]/15" /></label>
-        <label className="sm:w-56"><span className="sr-only">ترتيب المنتجات</span><select value={sort} onChange={(e) => setSort(e.target.value)} className="h-11 w-full rounded-full border border-[#dfd1c1] bg-white px-5 text-sm text-[#433326] outline-none focus:border-[#b28b61]"><option value="newest">الأحدث أولاً</option><option value="price-asc">السعر: من الأقل للأعلى</option><option value="price-desc">السعر: من الأعلى للأقل</option></select></label>
+  return (
+    <div>
+      <div className="mb-8 space-y-4">
+        <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0" role="group" aria-label="تصفية حسب القسم">
+          {[{ label: 'الكل', value: '' }, ...categories.map((value) => ({ label: categoryLabel(value), value }))].map((item) => (
+            <button key={item.value || 'all'} type="button" onClick={() => setCategory(item.value)} aria-pressed={category === item.value} className={`shrink-0 rounded-full border px-5 py-2.5 text-sm transition ${category === item.value ? 'border-gold bg-gold text-ink font-semibold' : 'border-gold/25 text-sand hover:border-gold/60 hover:text-ivory'}`}>{item.label}</button>
+          ))}
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <label className="relative flex-1">
+            <span className="sr-only">ابحثي عن منتج</span>
+            <Search className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-sand" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحثي عن عباية، ثوب أو لون…" className="h-12 w-full rounded-full border border-gold/25 bg-ink-2 pl-5 pr-11 text-sm text-ivory outline-none transition placeholder:text-sand/70 focus:border-gold" />
+          </label>
+          <label className="sm:w-60">
+            <span className="sr-only">ترتيب المنتجات</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value)} className="h-12 w-full rounded-full border border-gold/25 bg-ink-2 px-5 text-sm text-ivory outline-none focus:border-gold">
+              <option value="newest">الأحدث أولاً</option>
+              <option value="price-asc">السعر: من الأقل للأعلى</option>
+              <option value="price-desc">السعر: من الأعلى للأقل</option>
+            </select>
+          </label>
+        </div>
+        <div className="flex items-center justify-between text-xs text-sand">
+          <span>{visible.length} قطعة</span>
+          {category || search ? <button type="button" onClick={reset} className="underline underline-offset-4 hover:text-gold-light">مسح التصفية</button> : null}
+        </div>
       </div>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="تصفية حسب القسم">
-        {[{ label: 'كل المنتجات', value: '' }, ...PRODUCT_CATEGORIES.map((value) => ({ label: value, value }))].map((item) => <button key={item.value || 'all'} type="button" onClick={() => setCategory(item.value)} aria-pressed={category === item.value} className={`shrink-0 rounded-full border px-5 py-2.5 text-xs font-semibold transition ${category === item.value ? 'border-[#b28b61] bg-[#dfc5a7] text-[#342519] shadow-sm' : 'border-[#e0d4c6] bg-white text-[#725e4c] hover:border-[#b28b61]'}`}>{item.label}</button>)}
-      </div>
-      <div className="flex items-center justify-between border-b border-[#dfd2c3] pb-3 text-xs text-[#88745f]"><span>{visible.length} قطعة متاحة</span>{category || search ? <button type="button" onClick={() => { setCategory(''); setSearch('') }} className="underline underline-offset-4">مسح التصفية</button> : <span>اختاري القطعة الأقرب لذوقكِ</span>}</div>
+
+      {visible.length ? (
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
+          {visible.map((product) => (
+            <li key={product.id}>
+              <Link href={`/products/${product.id}`} className="group block">
+                <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-gold/15 bg-ink-3 transition group-hover:border-gold/50">
+                  {product.imageUrl
+                    ? <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" loading="lazy" className="object-cover transition duration-700 group-hover:scale-[1.04]" />
+                    : <div className="flex h-full items-center justify-center text-sm text-sand">صورة المنتج قريباً</div>}
+                  <span className="absolute right-2.5 top-2.5 rounded-full bg-ink/75 px-2.5 py-1 text-[10px] text-gold-light backdrop-blur">{categoryLabel(product.category)}</span>
+                  <span className="absolute inset-x-2.5 bottom-2.5 translate-y-2 rounded-full bg-gold/95 py-2.5 text-center text-xs font-bold text-ink opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">اختاري اللون والمقاس</span>
+                </div>
+                <div className="mt-3 px-0.5">
+                  <h3 className="line-clamp-2 text-sm leading-6 text-ivory sm:text-[15px]">{product.name}</h3>
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-gold-light">{product.price.toFixed(0)} ₪</p>
+                    {product.variants.length > 1 ? <p className="text-[11px] text-sand">{product.variants.length} ألوان</p> : null}
+                  </div>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="rounded-3xl border border-dashed border-gold/25 px-5 py-16 text-center">
+          <p className="font-display text-2xl text-ivory">{products.length ? 'ما لقينا قطع بهذا الاختيار' : 'التشكيلة الجديدة قريباً'}</p>
+          <p className="mt-2 text-sm text-sand">{products.length ? 'جرّبي قسماً آخر أو كلمة بحث مختلفة.' : 'تابعينا على واتساب لتصلكِ القطع أول بأول.'}</p>
+          {products.length ? <button type="button" onClick={reset} className="mt-6 rounded-full bg-gold px-7 py-3 text-sm font-bold text-ink">عرض كل القطع</button> : null}
+        </div>
+      )}
     </div>
-    {visible.length ? <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-3">
-      {visible.map((product) => <Link key={product.id} href={`/products/${product.id}`} className="group overflow-hidden rounded-xl border border-[#e2d6c9] bg-[#fffaf4] text-[#30271d] shadow-[0_4px_15px_rgba(72,49,28,.09)] transition duration-300 hover:-translate-y-1 hover:border-[#c6a27a] hover:shadow-lg">
-        <div className="relative aspect-[3/4] overflow-hidden rounded-t-xl bg-[#e8e1d6]">{product.imageUrl ? <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 640px) 33vw, (max-width: 1024px) 33vw, 33vw" loading="lazy" className="object-cover transition duration-700 group-hover:scale-[1.045]" /> : <div className="flex h-full items-center justify-center text-sm text-[#9a8b77]">صورة المنتج قريباً</div>}<span className="absolute left-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-[#fffaf0]/95 text-base text-[#513c2c] shadow-sm sm:left-2 sm:top-2 sm:size-7" aria-hidden="true">♡</span></div>
-        <div className="p-2 sm:p-4"><h3 className="line-clamp-2 min-h-10 text-[11px] font-bold leading-5 text-[#30271d] sm:text-sm sm:leading-6">{product.name}</h3><div className="mt-2 flex items-center justify-between gap-2"><p className="text-xs font-bold text-[#775333] sm:text-sm">{product.price.toFixed(2)} ₪</p></div><span className="mt-2 inline-flex w-full items-center justify-center rounded-full bg-[#e6c9aa] py-2 text-[10px] font-semibold text-[#3d2b1e] transition group-hover:bg-[#d9b58d] sm:mt-3 sm:py-2.5 sm:text-xs">أضيفي للسلة</span></div>
-      </Link>)}
-    </div> : <div className="border border-dashed border-[#d7c8b7] px-5 py-14 text-center"><p className="text-lg font-semibold text-[#4b392b]">ما لقينا منتجات بهذا الاختيار</p><p className="mt-2 text-sm text-[#88745f]">جرّبي قسماً آخر أو غيّري كلمة البحث.</p><button type="button" onClick={() => { setCategory(''); setSearch('') }} className="mt-5 rounded-full bg-[#dfc09a] px-6 py-2.5 text-sm font-bold text-[#342317]">عرض كل المنتجات</button></div>}
-  </div>
+  )
 }

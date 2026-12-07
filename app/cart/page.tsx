@@ -1,4 +1,5 @@
 import CartView from '@/components/store/cart-view'
+import { StoreFooter } from '@/components/store/store-footer'
 import { getStoreProducts } from '@/lib/queries'
 
 export const metadata = { title: 'سلة التسوق | العنود' }
@@ -17,5 +18,5 @@ export default async function CartPage() {
         sizes: color.sizes,
       })),
   }))
-  return <CartView products={available} />
+  return <main dir="rtl" className="min-h-dvh bg-ink"><CartView products={available} /><StoreFooter /></main>
 }

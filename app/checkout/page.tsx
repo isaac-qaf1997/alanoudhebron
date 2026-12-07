@@ -1,4 +1,6 @@
 import CheckoutForm from '@/components/store/checkout-form'
+import { StoreHeader } from '@/components/store/store-header'
+import { StoreFooter } from '@/components/store/store-footer'
 import { getStoreProducts } from '@/lib/queries'
 
 export const metadata = { title: 'إتمام الطلب | العنود' }
@@ -17,5 +19,5 @@ export default async function CheckoutPage() {
         sizes: color.sizes,
       })),
   })).filter((product) => product.colors.length)
-  return <main dir="rtl" className="min-h-dvh bg-[#100b08] px-4 py-10 text-[#f3dfbd]"><div className="mx-auto max-w-6xl"><a href="/shop" className="font-bold text-[#f1d8ae]">العنود</a><div className="my-8"><p className="text-sm text-[#c9a36b]">خطوة أخيرة</p><h1 className="mt-2 text-3xl font-bold">إتمام الطلب</h1></div><CheckoutForm products={available}/></div></main>
+  return <main dir="rtl" className="min-h-dvh bg-ink text-[#f3dfbd]"><StoreHeader /><div className="mx-auto max-w-6xl px-4 py-10 sm:px-6"><div className="mb-8"><p className="text-[11px] font-semibold tracking-[.28em] text-gold">خطوة أخيرة</p><h1 className="mt-2 font-display text-4xl text-ivory">إتمام الطلب</h1></div><CheckoutForm products={available}/></div><StoreFooter /></main>
 }
