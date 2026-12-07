@@ -50,6 +50,16 @@ const emptyCustomer = {
   notes: '',
 }
 
+// A colour with sizes keeps its stock per size; summing them avoids showing
+// "not tracked" for a colour that actually has sized stock.
+function colorStockLabel(c: { stock: number | null; sizes: { stock: number | null }[] }) {
+  if (c.sizes.length) {
+    if (c.sizes.some((s) => s.stock === null)) return 'حسب المقاس'
+    return `${c.sizes.reduce((sum, s) => sum + (s.stock ?? 0), 0)} متوفر حسب المقاس`
+  }
+  return c.stock === null ? 'المخزون غير متابع' : c.stock + ' متوفر'
+}
+
 export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 'cost'>[]; couriers: { id: number; name: string }[] }) {
   const uid = useId()
   const [pending, startTransition] = useTransition()
@@ -179,7 +189,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                     <option value="">اللون</option>
                     {model?.colors.map((c) => (
                       <option key={c.id} value={c.color} disabled={c.sizes.length ? false : c.stock !== null && c.stock <= 0}>
-                        {c.color} ({c.stock === null ? 'المخزون غير متابع' : c.stock + ' متوفر'})
+                        {c.color} ({colorStockLabel(c)})
                       </option>
                     ))}
                   </Select>
@@ -303,7 +313,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                     <option value="">اللون</option>
                     {replacement?.colors.map((c) => (
                       <option key={c.id} value={c.color} disabled={c.stock !== null && c.stock <= 0}>
-                        {c.color} ({c.stock === null ? 'المخزون غير متابع' : c.stock + ' متوفر'})
+                        {c.color} ({colorStockLabel(c)})
                       </option>
                     ))}
                   </Select>

@@ -4,6 +4,7 @@ import { Truck, Search, UserRound, ShoppingCart, Mail, ShieldCheck, RefreshCw } 
 import { getCurrentUser } from '@/lib/auth/session'
 import { getStoreProducts } from '@/lib/queries'
 import { cloudinaryImageUrl } from '@/lib/images'
+import { whatsAppLink } from '@/lib/constants'
 import { ProductGrid } from '@/components/store/product-grid'
 import { StorefrontHero } from '@/components/store/storefront-hero'
 
@@ -15,7 +16,7 @@ export const metadata = {
 const socialLinks = [
   { href: 'https://www.facebook.com/Alanoudhebron/', label: 'فيسبوك', mark: 'f' },
   { href: 'https://www.instagram.com/alanoudhebron/', label: 'إنستغرام', mark: '◎' },
-  { href: 'https://wa.me/970569388780', label: 'واتساب', mark: 'واتساب' },
+  { href: whatsAppLink(), label: 'واتساب', mark: 'واتساب' },
 ]
 
 function Logo() {
@@ -77,10 +78,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       <div className="pointer-events-none absolute inset-y-0 right-0 w-16 opacity-25" style={{backgroundImage:'repeating-linear-gradient(45deg, transparent 0 8px, #b64c3e 8px 10px, transparent 10px 18px)'}} />
       <div className="relative mx-auto max-w-4xl">
         <p className="text-xl font-bold text-[#f0d8b8]">كوني دائماً على اطلاع</p><p className="mt-2 text-sm text-[#ddcbb5]">بأحدث التصاميم والعروض</p>
-        <form action="mailto:info@alanoudhebron.ps" method="post" encType="text/plain" className="mx-auto mt-5 flex max-w-md flex-col gap-2 rounded-full border border-[#b89a76]/70 bg-[#f8f1e8] p-1.5 sm:flex-row">
-          <label className="sr-only" htmlFor="newsletter-email">البريد الإلكتروني</label><input id="newsletter-email" name="email" type="email" required placeholder="أدخلي بريدك الإلكتروني" className="h-10 min-w-0 flex-1 bg-transparent px-4 text-right text-xs text-[#392a20] outline-none placeholder:text-[#988675]" />
-          <button type="submit" className="h-10 rounded-full bg-[#dfc09a] px-6 text-xs font-bold text-[#342317] transition hover:bg-[#edcfaa]">اشتركي الآن</button>
-        </form>
+        <a href={whatsAppLink('مرحباً، بدي أعرف عن التصاميم والعروض الجديدة')} target="_blank" rel="noopener noreferrer" className="mx-auto mt-5 flex h-12 max-w-md items-center justify-center rounded-full bg-[#dfc09a] px-6 text-sm font-bold text-[#342317] transition hover:bg-[#edcfaa]">تابعينا على واتساب</a>
         <div className="mt-7 flex items-center justify-center gap-3">{socialLinks.map(({ href, label, mark }) => <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label} className="rounded-full border border-[#796344] px-3 py-2 text-xs text-[#e5cba8] transition hover:bg-[#383025]">{mark}</a>)}</div>
         <Link href="/policies" className="mt-5 inline-block text-xs text-[#d8bd99] underline underline-offset-4">سياسة التبديل والترجيع</Link>
         <div className="mt-5 flex items-center justify-center gap-2 text-[10px] text-[#b8a38a]"><Mail className="size-3" /> العنود للزي الشرعي · الخليل</div>
