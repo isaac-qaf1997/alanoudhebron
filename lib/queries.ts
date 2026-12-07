@@ -13,6 +13,7 @@ import {
   type Order,
   type CourierPublic,
 } from '@/lib/db/schema'
+import { cleanSizeOptions } from '@/lib/size-options'
 
 export async function getModels() {
   const [modelRows, colorRows, sizeRows] = await Promise.all([
@@ -42,6 +43,8 @@ export async function getModels() {
     cost: model.cost,
     imageUrl: model.imageUrl,
     galleryUrls: model.galleryUrls ?? [],
+    description: model.description,
+    sizeOptions: cleanSizeOptions(model.sizeOptions),
     isPublished: model.isPublished,
     createdAt: model.createdAt,
     colors: (colorsByModel.get(model.id) ?? []).map((color) => ({
@@ -61,13 +64,20 @@ export type StoreProduct = {
   price: number
   imageUrl: string | null
   galleryUrls: string[]
+  description: string | null
+  sizeOptions: string[]
   colors: {
     id: number
     color: string
     stock: number | null
     imageUrl: string | null
     galleryUrls: string[]
+    /**
+     * Per-size stock rows, or — when the colour has none and the product lists size
+     * options — one entry per option carrying the colour's stock (sharedSizeStock).
+     */
     sizes: { id: number; size: string; stock: number | null }[]
+    sharedSizeStock: boolean
   }[]
 }
 
@@ -83,6 +93,8 @@ export async function getStoreProducts(productId?: number): Promise<StoreProduct
     category: models.category,
     price: models.price,
     imageUrl: models.imageUrl,
+    description: models.description,
+    sizeOptions: models.sizeOptions,
     colorId: modelColors.id,
     color: modelColors.color,
     colorStock: modelColors.stock,
@@ -111,6 +123,8 @@ export async function getStoreProducts(productId?: number): Promise<StoreProduct
         price: row.price,
         imageUrl: row.imageUrl,
         galleryUrls: row.modelGalleryUrls ?? [],
+        description: row.description,
+        sizeOptions: cleanSizeOptions(row.sizeOptions),
         colors: [],
       }
       products.set(row.productId, product)
@@ -126,6 +140,7 @@ export async function getStoreProducts(productId?: number): Promise<StoreProduct
         imageUrl: row.colorImageUrl,
         galleryUrls: row.colorGalleryUrls ?? [],
         sizes: [],
+        sharedSizeStock: false,
       }
       colors.set(row.colorId, color)
       product.colors.push(color)
@@ -137,6 +152,15 @@ export async function getStoreProducts(productId?: number): Promise<StoreProduct
         size: row.size!,
         stock: row.sizeStock,
       })
+    }
+  }
+
+  for (const product of products.values()) {
+    if (!product.sizeOptions.length) continue
+    for (const color of product.colors) {
+      if (color.sizes.length) continue
+      color.sizes = product.sizeOptions.map((size, index) => ({ id: -(index + 1), size, stock: color.stock }))
+      color.sharedSizeStock = true
     }
   }
 

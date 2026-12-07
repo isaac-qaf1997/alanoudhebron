@@ -33,6 +33,9 @@ export const models = pgTable('models', {
   cost: money('cost').notNull().default(0),
   imageUrl: text('image_url'),
   galleryUrls: jsonb('gallery_urls').$type<string[]>().notNull().default([]),
+  description: text('description'),
+  // Sizes the customer chooses from when stock is counted per colour (see lib/size-options.ts).
+  sizeOptions: jsonb('size_options').$type<string[]>().notNull().default([]),
   isPublished: boolean('is_published').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })

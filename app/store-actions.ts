@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { headers } from 'next/headers'
 import { db } from '@/lib/db'
 import { coupons, couriers, modelColors, modelSizes, models, orderItems, orders } from '@/lib/db/schema'
+import { cleanSizeOptions, isSizeOption } from '@/lib/size-options'
 import { CITY_REGIONS, REGIONS, courierFeeFor, isRegion } from '@/lib/constants'
 
 export type StoreOrderResult = { ok: true; orderId: number } | { ok: false; error: string }
@@ -133,10 +134,13 @@ export async function submitStoreOrder(input: {
         // Drafts are hidden from the shop; refuse them here too so a crafted request cannot order one.
         if (!model || !model.isPublished || !color) throw new Error('أحد المنتجات أو الألوان لم يعد متاحاً.')
         const sizes = sizeRows.filter(s => s.modelColorId === color.id)
-        if (sizes.length && !item.size) throw new Error(`اختاري المقاس للون ${item.color} من ${model.name}.`)
-        if (!sizes.length && item.size) throw new Error('المقاس المحدد غير متاح لهذا اللون.')
-        const size = item.size ? sizes.find(s => s.size === item.size) : null
-        if (item.size && !size) throw new Error('المقاس المحدد لم يعد متاحاً.')
+        // Without per-size stock rows, the product's size options apply and stock stays on the colour.
+        const options = sizes.length ? [] : cleanSizeOptions(model.sizeOptions)
+        if ((sizes.length || options.length) && !item.size) throw new Error(`اختاري المقاس للون ${item.color} من ${model.name}.`)
+        if (!sizes.length && !options.length && item.size) throw new Error('المقاس المحدد غير متاح لهذا اللون.')
+        if (options.length && !isSizeOption(options, item.size)) throw new Error('المقاس المحدد لم يعد متاحاً.')
+        const size = item.size && sizes.length ? sizes.find(s => s.size === item.size) : null
+        if (item.size && sizes.length && !size) throw new Error('المقاس المحدد لم يعد متاحاً.')
         const stock = size ? size.stock : color.stock
         if (stock !== null && stock < item.quantity) throw new Error(`المخزون غير كافٍ لـ${model.name} — ${item.color}${item.size ? ' / ' + item.size : ''}. المتوفر: ${stock}`)
         itemsTotal += model.price * item.quantity

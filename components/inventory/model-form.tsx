@@ -4,11 +4,12 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useId, useState, useTransition } from 'react'
 import { createModel } from '@/app/actions'
 import { Button } from '@/components/ui/button'
-import { Field, Input } from '@/components/ui/field'
+import { Field, Input, Textarea } from '@/components/ui/field'
 import { Panel } from '@/components/ui/panel'
 import { ImagePicker } from '@/components/inventory/image-picker'
 import { uploadInventoryImage } from '@/components/inventory/upload-image'
 import { PRODUCT_CATEGORIES } from '@/lib/categories'
+import { sizeOptionsPreview } from '@/components/inventory/size-options-preview'
 
 type DraftSize = { key: number; size: string; stock: number | null }
 type DraftColor = { key: number; color: string; stock: number | null; sizes: DraftSize[]; file: File | null; galleryFiles: File[] }
@@ -20,7 +21,7 @@ const newColor = (): DraftColor => ({ key: ++colorKey, color: '', stock: 1, size
 export function ModelForm() {
   const uid = useId()
   const [pending, startTransition] = useTransition()
-  const [form, setForm] = useState({ name: '', category: 'تشكيلات أخرى', sku: '', price: '', cost: '' })
+  const [form, setForm] = useState({ name: '', category: 'تشكيلات أخرى', sku: '', price: '', cost: '', description: '', sizeOptions: '' })
   const [modelImage, setModelImage] = useState<File | null>(null)
   const [modelGalleryFiles, setModelGalleryFiles] = useState<File[]>([])
   const [colors, setColors] = useState<DraftColor[]>(() => [newColor()])
@@ -57,9 +58,10 @@ export function ModelForm() {
         const result = await createModel({
           name: form.name, category: form.category, sku: form.sku, price: Number(form.price || 0), cost: Number(form.cost || 0),
           imageUrl: modelImageUrl, galleryUrls: await Promise.all(modelGalleryFiles.map(uploadInventoryImage)), colors: preparedColors,
+          description: form.description, sizeOptions: form.sizeOptions,
         })
         if (result.ok) {
-          setForm({ name: '', category: 'تشكيلات أخرى', sku: '', price: '', cost: '' })
+          setForm({ name: '', category: 'تشكيلات أخرى', sku: '', price: '', cost: '', description: '', sizeOptions: '' })
           setModelImage(null)
           setModelGalleryFiles([])
           setColors([newColor()])
@@ -93,6 +95,12 @@ export function ModelForm() {
             <Input id={`${uid}-cost`} type="number" min={0} step="0.5" value={form.cost} onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))} />
           </Field>
         </div>
+        <Field label="وصف المنتج (اختياري)" htmlFor={`${uid}-description`} hint="يظهر للزبونة في صفحة المنتج: القماش، التطريز، الطول، نصيحة للمقاس…">
+          <Textarea id={`${uid}-description`} rows={4} maxLength={2000} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
+        </Field>
+        <Field label="المقاسات المتوفرة (اختياري)" htmlFor={`${uid}-sizes`} hint={sizeOptionsPreview(form.sizeOptions)}>
+          <Input id={`${uid}-sizes`} placeholder="مثال: 38-58 أو S, M, L" value={form.sizeOptions} onChange={(e) => setForm((f) => ({ ...f, sizeOptions: e.target.value }))} />
+        </Field>
         <ImagePicker title="صورة الموديل الرئيسية (اختياري)" file={modelImage} onFileChange={setModelImage} />
         <label className="flex flex-col gap-1 text-sm font-medium">صور إضافية للموديل (اختياري)
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setModelGalleryFiles((current) => [...current, ...Array.from(e.target.files ?? [])].slice(0, 20))} className="block w-full text-xs" />

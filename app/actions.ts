@@ -6,6 +6,7 @@ import { authorizeRole, type CurrentUser } from '@/lib/auth/session'
 import { db } from '@/lib/db'
 import { adjustOrderStock, InventoryError } from '@/lib/inventory'
 import { isProductCategory } from '@/lib/categories'
+import { parseSizeOptions, cleanSizeOptions, isSizeOption } from '@/lib/size-options'
 import {
   couriers,
   coupons,
@@ -132,6 +133,22 @@ export async function setCouponActive(couponId: number, active: boolean) {
 
 /* ---------------------------------- Models --------------------------------- */
 
+function productDescription(value: unknown) {
+  if (typeof value !== 'string') return null
+  const cleaned = value.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  if (cleaned.length > 2000) throw new UserError('الوصف طويل جداً. الحد الأقصى 2000 حرف.')
+  return cleaned || null
+}
+
+function sizeOptionsFrom(value: unknown) {
+  if (typeof value !== 'string') return []
+  try {
+    return cleanSizeOptions(parseSizeOptions(value))
+  } catch (error) {
+    throw new UserError(error instanceof Error ? error.message : 'قائمة المقاسات غير صالحة')
+  }
+}
+
 export async function createModel(input: {
   name: string
   category?: string
@@ -140,12 +157,16 @@ export async function createModel(input: {
   cost: number
   imageUrl?: string | null
   galleryUrls?: string[]
+  description?: string
+  sizeOptions?: string
   colors: { color: string; stock?: number | null; imageUrl?: string | null; galleryUrls?: string[]; sizes?: { size: string; stock?: number | null }[] }[]
 }) {
   return run(async () => {
     const name = text(input.name)
     if (!name) throw new UserError('اسم الموديل مطلوب')
     const category = isProductCategory(input.category) ? input.category : 'تشكيلات أخرى'
+    const description = productDescription(input.description)
+    const sizeOptions = sizeOptionsFrom(input.sizeOptions)
     const colors = (input.colors ?? []).map((c) => ({
       color: text(c.color, 60),
       stock: c.sizes?.length ? null : (c.stock == null ? null : qty(c.stock, true)),
@@ -164,7 +185,7 @@ export async function createModel(input: {
     await db.transaction(async (tx) => {
       const [model] = await tx.insert(models).values({
         name, category, sku: text(input.sku, 60) || null, price: amount(input.price), cost: amount(input.cost),
-        imageUrl: imageUrl(input.imageUrl), galleryUrls: imageUrls(input.galleryUrls), isPublished: false,
+        imageUrl: imageUrl(input.imageUrl), galleryUrls: imageUrls(input.galleryUrls), description, sizeOptions, isPublished: false,
       }).returning({ id: models.id })
       for (const color of colors) {
         const [createdColor] = await tx.insert(modelColors).values({
@@ -264,11 +285,16 @@ export async function publishAllDrafts() {
 
 export async function updateModel(
   modelId: number,
-  input: { name: string; category?: string; sku?: string; price: number; cost: number; imageUrl?: string | null },
+  input: { name: string; category?: string; sku?: string; price: number; cost: number; imageUrl?: string | null; description?: string; sizeOptions?: string },
 ) {
   return run(async () => {
     const name = text(input.name)
     if (!name) throw new UserError('اسم الموديل مطلوب')
+    // Older clients may not send these fields; leave the stored values untouched then.
+    const extra = {
+      ...(input.description === undefined ? {} : { description: productDescription(input.description) }),
+      ...(input.sizeOptions === undefined ? {} : { sizeOptions: sizeOptionsFrom(input.sizeOptions) }),
+    }
     await db
       .update(models)
       .set({
@@ -278,6 +304,7 @@ export async function updateModel(
         price: amount(input.price),
         cost: amount(input.cost),
         imageUrl: imageUrl(input.imageUrl),
+        ...extra,
       })
       .where(eq(models.id, id(modelId)))
   })
@@ -517,10 +544,13 @@ export async function createOrder(input: OrderInput) {
         if (!color && required) throw new UserError(`اللون "${colorName || '—'}" غير متوفر لموديل ${getModel(mid).name}`)
         if (!color) return null
         const sizes = sizeRows.filter((s) => s.modelColorId === color.id)
-        if (sizes.length && !sizeName) throw new UserError(`اختاري المقاس للون ${color.color} من ${getModel(mid).name}`)
-        if (!sizes.length && sizeName) throw new UserError(`هذا اللون لا يحتوي على مقاسات: ${getModel(mid).name} — ${color.color}`)
-        const size = sizeName ? sizes.find((s) => s.size === sizeName) : null
-        if (sizeName && !size) throw new UserError('المقاس المحدد غير موجود لهذا اللون')
+        // Without per-size stock rows, the product's size options apply and stock stays on the colour.
+        const options = sizes.length ? [] : cleanSizeOptions(getModel(mid).sizeOptions)
+        if ((sizes.length || options.length) && !sizeName) throw new UserError(`اختاري المقاس للون ${color.color} من ${getModel(mid).name}`)
+        if (!sizes.length && !options.length && sizeName) throw new UserError(`هذا اللون لا يحتوي على مقاسات: ${getModel(mid).name} — ${color.color}`)
+        if (options.length && !isSizeOption(options, sizeName)) throw new UserError('المقاس المحدد غير موجود لهذا الموديل')
+        const size = sizeName && sizes.length ? sizes.find((s) => s.size === sizeName) : null
+        if (sizeName && sizes.length && !size) throw new UserError('المقاس المحدد غير موجود لهذا اللون')
         return { color, size }
       }
 

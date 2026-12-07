@@ -6,7 +6,7 @@ import { notifyCartChange } from '@/components/store/store-header'
 
 const KEY = 'alanoud-cart-v1'
 type SizeVariant = { size: string; stock: number | null }
-type ColorVariant = { color: string; stock: number | null; imageUrl: string | null; galleryUrls: string[]; sizes: SizeVariant[] }
+type ColorVariant = { color: string; stock: number | null; imageUrl: string | null; galleryUrls: string[]; sizes: SizeVariant[]; sharedSizeStock?: boolean }
 type CartLine = { modelId: number; color: string; size?: string; quantity: number }
 
 export default function AddToCart({ modelId, colors }: { modelId: number; colors: ColorVariant[] }) {
@@ -53,6 +53,18 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
       if (Array.isArray(saved)) items = saved
     } catch {
       items = []
+    }
+
+    // Sizes chosen from the product's size list all draw on the colour's single stock count.
+    if (selected.sharedSizeStock && trackedStock != null) {
+      const inCart = items
+        .filter((entry) => entry.modelId === modelId && entry.color === color)
+        .reduce((sum, entry) => sum + (Number(entry.quantity) || 0), 0)
+      const adding = additions.reduce((sum, line) => sum + line.quantity, 0)
+      if (inCart + adding > trackedStock) {
+        setMessage(`المتوفر من اللون ${color}: ${trackedStock} قطعة${inCart ? ` (منها ${inCart} في سلتكِ)` : ''}. قلّلي الكمية.`)
+        return
+      }
     }
 
     for (const line of additions) {
