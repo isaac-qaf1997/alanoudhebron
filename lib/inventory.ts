@@ -24,7 +24,11 @@ export async function adjustOrderStock(tx: Tx, orderId: number, direction: 1 | -
     if (!colorName) throw new InventoryError('لا يمكن تحديث المخزون لأن أحد أسطر الطلب لا يحتوي على لون محفوظ.')
     const [color] = await tx.select().from(modelColors).where(and(eq(modelColors.modelId, modelId), eq(modelColors.color, colorName))).limit(1)
     if (!color) throw new InventoryError('تعذر العثور على لون مرتبط بالطلب.')
-    if (sizeName) {
+    // A size chosen from the product's size options has no stock row: its stock lives on the colour.
+    const [anySize] = sizeName
+      ? await tx.select({ id: modelSizes.id }).from(modelSizes).where(eq(modelSizes.modelColorId, color.id)).limit(1)
+      : []
+    if (sizeName && anySize) {
       const [size] = await tx.select().from(modelSizes).where(and(eq(modelSizes.modelColorId, color.id), eq(modelSizes.size, sizeName))).limit(1)
       if (!size) throw new InventoryError(`المقاس ${sizeName} لم يعد موجوداً في سجل المخزون.`)
       if (size.stock === null) return

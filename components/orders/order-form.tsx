@@ -70,6 +70,12 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   const [message, setMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null)
 
   const modelById = (id: string) => models.find((m) => String(m.id) === id)
+  // A colour without its own size rows offers the product's size options, sharing the colour's stock.
+  const colorOf = (model: Pick<ModelWithColors, "colors" | "sizeOptions"> | undefined, colorName: string) => {
+    const color = model?.colors.find((c) => c.color === colorName)
+    if (!model || !color || color.sizes.length || !model.sizeOptions.length) return color
+    return { ...color, sizes: model.sizeOptions.map((size, index) => ({ id: -(index + 1), modelColorId: color.id, size, stock: color.stock })) }
+  }
   const priceOf = (id: string) => modelById(id)?.price ?? 0
 
   const itemsTotal = items.reduce((s, i) => s + priceOf(i.modelId) * i.quantity, 0)
@@ -149,7 +155,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
           <legend className="mb-2 text-sm font-semibold text-primary">المنتجات</legend>
           {items.map((item, index) => {
             const model = modelById(item.modelId)
-            const selectedColor = model?.colors.find((c) => c.color === item.color)
+            const selectedColor = colorOf(model, item.color)
             const productImage = selectedColor?.imageUrl || model?.imageUrl
             return (
               <div key={item.key} className="flex flex-col gap-2 rounded-xl border border-border bg-background/40 p-3">
@@ -234,8 +240,8 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
           {exchanges.map((ex, index) => {
             const returned = modelById(ex.returnedModelId)
             const replacement = modelById(ex.newModelId)
-            const returnedColor = returned?.colors.find((c) => c.color === ex.returnedColor)
-            const replacementColor = replacement?.colors.find((c) => c.color === ex.newColor)
+            const returnedColor = colorOf(returned, ex.returnedColor)
+            const replacementColor = colorOf(replacement, ex.newColor)
             const returnedImage = returnedColor?.imageUrl || returned?.imageUrl
             const replacementImage = replacementColor?.imageUrl || replacement?.imageUrl
             const diff = priceOf(ex.newModelId) * ex.newQty - priceOf(ex.returnedModelId) * ex.returnedQty

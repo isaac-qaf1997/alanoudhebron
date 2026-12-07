@@ -18,7 +18,9 @@ import type { ActionResult } from '@/app/actions'
 import { ImagePicker } from '@/components/inventory/image-picker'
 import { uploadInventoryImage } from '@/components/inventory/upload-image'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/field'
+import { Input, Textarea } from '@/components/ui/field'
+import { sizeOptionsPreview } from '@/components/inventory/size-options-preview'
+import { formatSizeOptions } from '@/lib/size-options'
 import { formatMoney } from '@/lib/format'
 import type { ModelWithColors } from '@/lib/queries'
 import { cn } from '@/lib/utils'
@@ -28,7 +30,7 @@ export function ModelCard({ model }: { model: ModelWithColors }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const [info, setInfo] = useState({ name: model.name, category: model.category || 'تشكيلات أخرى', sku: model.sku ?? '', price: model.price, cost: model.cost })
+  const [info, setInfo] = useState({ name: model.name, category: model.category || 'تشكيلات أخرى', sku: model.sku ?? '', price: model.price, cost: model.cost, description: model.description ?? '', sizeOptions: formatSizeOptions(model.sizeOptions) })
   const [modelImageFile, setModelImageFile] = useState<File | null>(null)
   const [modelGalleryFiles, setModelGalleryFiles] = useState<File[]>([])
   const [newColor, setNewColor] = useState({ color: '', stock: null as number | null, file: null as File | null })
@@ -78,6 +80,13 @@ export function ModelCard({ model }: { model: ModelWithColors }) {
             <Input aria-label="سعر البيع" type="number" min={0} step="0.5" value={info.price} onChange={(e) => setInfo((i) => ({ ...i, price: Number(e.target.value) }))} />
             <Input aria-label="التكلفة" type="number" min={0} step="0.5" value={info.cost} onChange={(e) => setInfo((i) => ({ ...i, cost: Number(e.target.value) }))} />
           </div>
+          <label className="flex flex-col gap-1 text-xs font-medium">وصف المنتج
+            <Textarea aria-label="وصف المنتج" rows={4} maxLength={2000} value={info.description} onChange={(e) => setInfo((i) => ({ ...i, description: e.target.value }))} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium">المقاسات المتوفرة
+            <Input aria-label="المقاسات المتوفرة" placeholder="مثال: 38-58" value={info.sizeOptions} onChange={(e) => setInfo((i) => ({ ...i, sizeOptions: e.target.value }))} />
+            <span className="font-normal text-muted-foreground">{sizeOptionsPreview(info.sizeOptions)}</span>
+          </label>
           <ImagePicker title="صورة الموديل" imageUrl={model.imageUrl} file={modelImageFile} onFileChange={setModelImageFile} compact />
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending}>
@@ -106,6 +115,8 @@ export function ModelCard({ model }: { model: ModelWithColors }) {
                 {model.sku ? `${model.sku} · ` : ''}
                 سعر {formatMoney(model.price)} · تكلفة {formatMoney(model.cost)}
               </p>
+              {model.sizeOptions.length ? <p className="text-xs text-muted-foreground">المقاسات: {formatSizeOptions(model.sizeOptions)}</p> : null}
+              {model.description ? <p className="line-clamp-2 text-xs text-muted-foreground">{model.description}</p> : null}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
