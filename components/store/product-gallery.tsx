@@ -7,7 +7,7 @@ export function ProductGallery({ images, name }: { images: string[]; name: strin
   const [active, setActive] = useState(0)
   const current = images[active]
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       <div className="relative aspect-[4/5] overflow-hidden rounded-[28px] border border-gold/20 bg-ink-3">
         {current
           ? <Image key={current} src={current} alt={name} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />

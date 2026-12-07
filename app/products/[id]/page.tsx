@@ -49,10 +49,10 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           <span className="text-ivory">{product.name}</span>
         </nav>
 
-        <section className="mt-6 grid gap-8 lg:grid-cols-[1.1fr_.9fr] lg:gap-14">
+        <section className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)] lg:gap-14">
           <ProductGallery images={images} name={product.name} />
 
-          <div className="lg:sticky lg:top-32 lg:self-start">
+          <div className="min-w-0 lg:sticky lg:top-32 lg:self-start">
             <p className="text-[11px] font-semibold tracking-[.28em] text-gold">{label}</p>
             <h1 className="mt-3 font-display text-4xl leading-tight text-ivory sm:text-5xl">{product.name}</h1>
             <p className="mt-4 text-2xl font-bold text-gold-light">{product.price.toFixed(2)} ₪</p>
