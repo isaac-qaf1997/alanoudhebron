@@ -74,3 +74,12 @@ export function courierFeeFor(
   if (region === 'area_67') return courier.feeArea67
   return courier.feeInside
 }
+
+/** The store's WhatsApp number in international format, without "+". */
+export const STORE_WHATSAPP_NUMBER = '970569388780'
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://alanoudhebron.ps').replace(/\/+$/, '')
+
+export function whatsAppLink(message?: string) {
+  const base = `https://wa.me/${STORE_WHATSAPP_NUMBER}`
+  return message ? `${base}?text=${encodeURIComponent(message)}` : base
+}

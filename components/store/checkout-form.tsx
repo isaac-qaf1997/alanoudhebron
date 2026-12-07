@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { whatsAppLink } from '@/lib/constants'
 import { useRouter } from 'next/navigation'
 import { checkStoreCoupon, submitStoreOrder } from '@/app/store-actions'
 import { CITY_REGIONS, REGIONS } from '@/lib/constants'
@@ -76,9 +77,9 @@ export default function CheckoutForm({ products }: { products: Product[] }) {
       setBusy(false)
     }
   }
-  if (done) return <section className="mx-auto max-w-xl rounded-3xl border border-[#8f6a39]/70 bg-[#1b140f] p-8 text-center shadow-sm"><div className="text-4xl">✓</div><h1 className="mt-4 text-2xl font-bold">تم استلام طلبك بنجاح</h1><p className="mt-3 leading-8 text-[#bca681]">رقم طلبك: <b>#{done}</b>. سنتواصل معك لتأكيد التفاصيل.</p><Link href="/shop" className="mt-6 inline-block rounded-full bg-gradient-to-b from-[#f5dfb6] to-[#c99b5c] px-7 py-3 font-bold text-[#1c140c]">العودة للمتجر</Link></section>
+  if (done) return <section className="mx-auto max-w-xl rounded-3xl border border-[#8f6a39]/70 bg-[#1b140f] p-8 text-center shadow-sm"><div className="text-4xl">✓</div><h1 className="mt-4 text-2xl font-bold">تم استلام طلبك بنجاح</h1><p className="mt-3 leading-8 text-[#bca681]">رقم طلبك: <b>#{done}</b>. سنتواصل معك لتأكيد التفاصيل.</p><div className="mt-6 flex flex-col items-center gap-3"><a href={whatsAppLink(`مرحباً، أرسلت طلباً من المتجر برقم #${done}`)} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full border border-[#25d366]/70 bg-[#0f1a12] px-7 py-3 font-semibold text-[#d6f5df]">تأكيد الطلب عبر واتساب</a><Link href="/shop" className="inline-block rounded-full bg-gradient-to-b from-[#f5dfb6] to-[#c99b5c] px-7 py-3 font-bold text-[#1c140c]">العودة للمتجر</Link></div></section>
   if (!items.length) return <section className="rounded-2xl border border-[#8f6a39]/70 bg-[#1b140f] p-8 text-center"><p>سلتك فارغة.</p><Link className="mt-4 inline-block text-[#765637] underline" href="/shop">تصفحي المنتجات</Link></section>
-  return <form onSubmit={submit} className="grid gap-8 text-[#f3dfbd] lg:grid-cols-[1fr_360px] [&_input:not([type=radio])]:border-[#765b3b] [&_input:not([type=radio])]:bg-[#100c09] [&_input:not([type=radio])]:text-[#f5e5ca]">
+  return <form onSubmit={submit} className="grid grid-cols-1 gap-8 text-[#f3dfbd] lg:grid-cols-[minmax(0,1fr)_360px] [&_input:not([type=radio])]:border-[#765b3b] [&_input:not([type=radio])]:bg-[#100c09] [&_input:not([type=radio])]:text-[#f5e5ca]">
     <div className="space-y-5 rounded-3xl border border-[#8f6a39]/70 bg-[#1b140f] p-5 sm:p-6">
       <h1 className="text-2xl font-bold">بيانات التوصيل</h1>
       <label className="block text-sm">الاسم الكامل<input required maxLength={120} value={form.customerName} onChange={e=>update('customerName',e.target.value)} className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-[#f5e5ca]"/></label>
