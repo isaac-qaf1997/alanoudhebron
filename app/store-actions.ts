@@ -130,7 +130,8 @@ export async function submitStoreOrder(input: {
       const orderLines = items.map((item) => {
         const model = modelRows.find((row) => row.id === item.modelId)
         const color = colorRows.find((row) => row.modelId === item.modelId && row.color === item.color)
-        if (!model || !color) throw new Error('أحد المنتجات أو الألوان لم يعد متاحاً.')
+        // Drafts are hidden from the shop; refuse them here too so a crafted request cannot order one.
+        if (!model || !model.isPublished || !color) throw new Error('أحد المنتجات أو الألوان لم يعد متاحاً.')
         const sizes = sizeRows.filter(s => s.modelColorId === color.id)
         if (sizes.length && !item.size) throw new Error(`اختاري المقاس للون ${item.color} من ${model.name}.`)
         if (!sizes.length && item.size) throw new Error('المقاس المحدد غير متاح لهذا اللون.')

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeRole } from '@/lib/auth/session'
 import { db } from '@/lib/db'
-import { couriers, modelColors, orderExchanges, orderItems, orderShippingStatusHistory, orders } from '@/lib/db/schema'
+import { couriers, orderShippingStatusHistory, orders } from '@/lib/db/schema'
+import { adjustOrderStock } from '@/lib/inventory'
 import { INACTIVE_STATUSES, type StatusKey } from '@/lib/constants'
 
 export const runtime = 'nodejs'
@@ -121,41 +122,6 @@ function canApply(current: string, incoming: StatusKey) {
   return true
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
-
-async function restoreStock(tx: Tx, orderId: number) {
-  const [items, exchanges] = await Promise.all([
-    tx.select().from(orderItems).where(eq(orderItems.orderId, orderId)),
-    tx.select().from(orderExchanges).where(eq(orderExchanges.orderId, orderId)),
-  ])
-  const changes = new Map<string, { modelId: number; color: string; delta: number }>()
-  const add = (modelId: number | null, color: string | null, delta: number) => {
-    if (!modelId) return
-    if (!color) throw new Error('لا يمكن إرجاع الطلب للمخزون: أحد أسطر الطلب لا يحتوي على لون محفوظ.')
-    const key = `${modelId}\u0000${color}`
-    const current = changes.get(key)
-    if (current) current.delta += delta
-    else changes.set(key, { modelId, color, delta })
-  }
-  for (const item of items) add(item.modelId, item.color, item.quantity)
-  for (const exchange of exchanges) {
-    add(exchange.newModelId, exchange.newColor, exchange.newQty)
-    add(exchange.returnedModelId, exchange.returnedColor, -exchange.returnedQty)
-  }
-  for (const change of changes.values()) {
-    if (!change.delta) continue
-    const updated = await tx.update(modelColors)
-      .set({ stock: sql`${modelColors.stock} + ${change.delta}` })
-      .where(and(
-        eq(modelColors.modelId, change.modelId),
-        eq(modelColors.color, change.color),
-        sql`${modelColors.stock} >= ${Math.max(0, -change.delta)}`,
-      ))
-      .returning({ id: modelColors.id })
-    if (updated.length !== 1) throw new Error('تعذر تحديث المخزون عند تسجيل الشحنة كملغي/راجع.')
-  }
-}
-
 async function synchronize(token: string) {
   const [courier] = await db.select().from(couriers).where(eq(couriers.integrationKey, 'opost')).limit(1)
   if (!courier?.active || !courier.apiEnabled) throw new Error('شركة Opost غير مفعّلة أو ربط API متوقف.')
@@ -169,7 +135,7 @@ async function synchronize(token: string) {
     eq(orders.courierId, courier.id),
     sql`(${orders.trackingNumber} IS NOT NULL OR ${orders.externalShipmentId} IS NOT NULL)`,
   ))
-  if (!linkedOrders.length) return { pagesRead: 0, totalShipments: 0, matched: 0, changed: 0, unchanged: 0, unmatched: 0 }
+  if (!linkedOrders.length) return { pagesRead: 0, totalShipments: 0, matched: 0, changed: 0, unchanged: 0, unmatched: 0, failed: 0, failures: [] }
 
   const fetched = await fetchAllShipments(token)
   const byTracking = new Map(linkedOrders.filter(o => o.trackingNumber).map(o => [o.trackingNumber!, o]))
@@ -184,6 +150,7 @@ async function synchronize(token: string) {
 
   let changed = 0
   let unchanged = 0
+  const failed: { orderId: number; error: string }[] = []
   for (const order of linkedOrders) {
     const detail = matched.get(order.id)
     if (!detail) continue
@@ -192,64 +159,74 @@ async function synchronize(token: string) {
     const eventIdentity = detail.eventId || `${detail.shipmentId}|${detail.tracking}|${detail.status}|${detail.occurred}|${detail.label}`
     const externalEventId = createHash('sha256').update(eventIdentity).digest('hex')
 
-    await db.transaction(async tx => {
-      const [current] = await tx.select().from(orders).where(eq(orders.id, order.id)).for('update')
-      if (!current) return
-      // A previously collected COD event proves delivery even if Opost's latest state is now "closed".
-      const [collectedEvent] = await tx.select({ id: orderShippingStatusHistory.id })
-        .from(orderShippingStatusHistory)
-        .where(and(
-          eq(orderShippingStatusHistory.orderId, current.id),
-          eq(orderShippingStatusHistory.providerKey, 'opost'),
-          eq(orderShippingStatusHistory.providerStatus, 'cod_pickup'),
-        ))
-        .limit(1)
-      const incoming = orderStatusFor(detail.status) ?? (detail.status === 'closed' && collectedEvent ? 'delivered' : null)
-      const nextStatus = incoming && canApply(current.status, incoming) ? incoming : null
+    // One order that cannot be applied (e.g. stock cannot be restored) must not stop
+    // every other order from syncing: record its error and carry on.
+    try {
+      await db.transaction(async tx => {
+        const [current] = await tx.select().from(orders).where(eq(orders.id, order.id)).for('update')
+        if (!current) return
+        // A previously collected COD event proves delivery even if Opost's latest state is now "closed".
+        const [collectedEvent] = await tx.select({ id: orderShippingStatusHistory.id })
+          .from(orderShippingStatusHistory)
+          .where(and(
+            eq(orderShippingStatusHistory.orderId, current.id),
+            eq(orderShippingStatusHistory.providerKey, 'opost'),
+            eq(orderShippingStatusHistory.providerStatus, 'cod_pickup'),
+          ))
+          .limit(1)
+        const incoming = orderStatusFor(detail.status) ?? (detail.status === 'closed' && collectedEvent ? 'delivered' : null)
+        const nextStatus = incoming && canApply(current.status, incoming) ? incoming : null
 
-      await tx.insert(orderShippingStatusHistory).values({
-        orderId: current.id,
-        providerKey: 'opost',
-        providerStatus: detail.status,
-        providerLabel: detail.label,
-        orderStatus: nextStatus ?? current.status,
-        source: 'poll',
-        externalEventId,
-        occurredAt: detail.occurred && !Number.isNaN(Date.parse(detail.occurred)) ? new Date(detail.occurred) : null,
-      }).onConflictDoNothing()
+        await tx.insert(orderShippingStatusHistory).values({
+          orderId: current.id,
+          providerKey: 'opost',
+          providerStatus: detail.status,
+          providerLabel: detail.label,
+          orderStatus: nextStatus ?? current.status,
+          source: 'poll',
+          externalEventId,
+          occurredAt: detail.occurred && !Number.isNaN(Date.parse(detail.occurred)) ? new Date(detail.occurred) : null,
+        }).onConflictDoNothing()
 
-      const wasInactive = INACTIVE_STATUSES.includes(current.status as StatusKey)
-      const becomesInactive = Boolean(nextStatus && INACTIVE_STATUSES.includes(nextStatus))
-      if (nextStatus && nextStatus !== current.status) {
-        if (!wasInactive && becomesInactive) await restoreStock(tx, current.id)
-        const leftWarehouse = nextStatus === 'shipped' || nextStatus === 'delivered' || nextStatus === 'returned'
-        await tx.update(orders).set({
-          status: nextStatus,
-          trackingNumber: detail.tracking || current.trackingNumber,
-          shippedAt: leftWarehouse ? current.shippedAt ?? now : current.shippedAt,
-          deliveredAt: nextStatus === 'delivered'
-            ? current.deliveredAt ?? (detail.occurred && !Number.isNaN(Date.parse(detail.occurred)) ? new Date(detail.occurred) : now)
-            : current.deliveredAt,
-          shippingProviderStatus: detail.status,
-          shippingSyncedAt: now,
-          shippingError: null,
-          syncStatus: 'synced',
-          syncError: null,
-          lastSyncedAt: now,
-        }).where(eq(orders.id, current.id))
-        changed += 1
-      } else {
-        await tx.update(orders).set({
-          trackingNumber: detail.tracking || current.trackingNumber,
-          shippingProviderStatus: detail.status,
-          shippingSyncedAt: now,
-          shippingError: null,
-          syncStatus: current.syncStatus === 'sent' ? 'synced' : current.syncStatus,
-          lastSyncedAt: now,
-        }).where(eq(orders.id, current.id))
-        if (statusChanged) unchanged += 1
-      }
-    })
+        const wasInactive = INACTIVE_STATUSES.includes(current.status as StatusKey)
+        const becomesInactive = Boolean(nextStatus && INACTIVE_STATUSES.includes(nextStatus))
+        if (nextStatus && nextStatus !== current.status) {
+          if (!wasInactive && becomesInactive) await adjustOrderStock(tx, current.id, 1)
+          const leftWarehouse = nextStatus === 'shipped' || nextStatus === 'delivered' || nextStatus === 'returned'
+          await tx.update(orders).set({
+            status: nextStatus,
+            trackingNumber: detail.tracking || current.trackingNumber,
+            shippedAt: leftWarehouse ? current.shippedAt ?? now : current.shippedAt,
+            deliveredAt: nextStatus === 'delivered'
+              ? current.deliveredAt ?? (detail.occurred && !Number.isNaN(Date.parse(detail.occurred)) ? new Date(detail.occurred) : now)
+              : current.deliveredAt,
+            shippingProviderStatus: detail.status,
+            shippingSyncedAt: now,
+            shippingError: null,
+            syncStatus: 'synced',
+            syncError: null,
+            lastSyncedAt: now,
+          }).where(eq(orders.id, current.id))
+          changed += 1
+        } else {
+          await tx.update(orders).set({
+            trackingNumber: detail.tracking || current.trackingNumber,
+            shippingProviderStatus: detail.status,
+            shippingSyncedAt: now,
+            shippingError: null,
+            syncStatus: current.syncStatus === 'sent' ? 'synced' : current.syncStatus,
+            lastSyncedAt: now,
+          }).where(eq(orders.id, current.id))
+          if (statusChanged) unchanged += 1
+        }
+      })
+    } catch (error) {
+      const message = (error instanceof Error ? error.message : 'تعذر تطبيق حالة Opost على الطلب.').slice(0, 500)
+      failed.push({ orderId: order.id, error: message })
+      console.error(`[opost-sync] order ${order.id} could not be updated`, error)
+      // Only the error is stored: the provider status was not applied, so the next poll retries it.
+      await db.update(orders).set({ shippingError: message }).where(eq(orders.id, order.id)).catch(() => undefined)
+    }
   }
 
   return {
@@ -259,6 +236,8 @@ async function synchronize(token: string) {
     changed,
     unchanged,
     unmatched: Math.max(linkedOrders.length - matched.size, 0),
+    failed: failed.length,
+    failures: failed.slice(0, 20),
   }
 }
 

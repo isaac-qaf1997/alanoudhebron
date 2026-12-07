@@ -4,6 +4,7 @@ import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { authorizeRole, type CurrentUser } from '@/lib/auth/session'
 import { db } from '@/lib/db'
+import { adjustOrderStock, InventoryError } from '@/lib/inventory'
 import { isProductCategory } from '@/lib/categories'
 import {
   couriers,
@@ -84,7 +85,7 @@ async function run(
     revalidatePath('/', 'layout')
     return warning ? { ok: true, warning } : { ok: true }
   } catch (error) {
-    if (error instanceof UserError) return { ok: false, error: error.message }
+    if (error instanceof UserError || error instanceof InventoryError) return { ok: false, error: error.message }
     console.error('[actions]', error)
     return { ok: false, error: 'حدث خطأ غير متوقع، حاولي مرة أخرى' }
   }
@@ -446,50 +447,6 @@ export type OrderInput = {
     newSize?: string
     newQty: number
   }[]
-}
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
-
-async function adjustOrderStock(tx: Tx, orderId: number, direction: 1 | -1) {
-  const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, orderId))
-  const exchanges = await tx.select().from(orderExchanges).where(eq(orderExchanges.orderId, orderId))
-  const colorChanges = new Map<number, number>()
-  const sizeChanges = new Map<string, { colorId: number; size: string; delta: number }>()
-  const add = async (modelId: number | null, colorName: string | null, sizeName: string | null, delta: number) => {
-    if (!modelId) return
-    if (!colorName) throw new UserError('لا يمكن تحديث المخزون لأن أحد أسطر الطلب لا يحتوي على لون محفوظ.')
-    const [color] = await tx.select().from(modelColors).where(and(eq(modelColors.modelId, modelId), eq(modelColors.color, colorName))).limit(1)
-    if (!color) throw new UserError('تعذر العثور على لون مرتبط بالطلب.')
-    if (sizeName) {
-      const [size] = await tx.select().from(modelSizes).where(and(eq(modelSizes.modelColorId, color.id), eq(modelSizes.size, sizeName))).limit(1)
-      if (!size) throw new UserError(`المقاس ${sizeName} لم يعد موجوداً في سجل المخزون.`)
-      if (size.stock === null) return
-      const key = `${color.id}\u0000${sizeName}`
-      const current = sizeChanges.get(key)
-      if (current) current.delta += delta
-      else sizeChanges.set(key, { colorId: color.id, size: sizeName, delta })
-    } else if (color.stock !== null) {
-      colorChanges.set(color.id, (colorChanges.get(color.id) ?? 0) + delta)
-    }
-  }
-  for (const item of items) await add(item.modelId, item.color, item.size, direction * item.quantity)
-  for (const exchange of exchanges) {
-    await add(exchange.newModelId, exchange.newColor, exchange.newSize, direction * exchange.newQty)
-    await add(exchange.returnedModelId, exchange.returnedColor, exchange.returnedSize, -direction * exchange.returnedQty)
-  }
-  for (const [colorId, delta] of colorChanges) {
-    if (!delta) continue
-    const changed = await tx.update(modelColors).set({ stock: sql`${modelColors.stock} + ${delta}` })
-      .where(and(eq(modelColors.id, colorId), sql`${modelColors.stock} >= ${Math.max(0, -delta)}`)).returning({ id: modelColors.id })
-    if (!changed.length) throw new UserError(delta < 0 ? 'المخزون غير كافٍ لإعادة تفعيل الطلب.' : 'تعذر تحديث مخزون اللون.')
-  }
-  for (const change of sizeChanges.values()) {
-    if (!change.delta) continue
-    const changed = await tx.update(modelSizes).set({ stock: sql`${modelSizes.stock} + ${change.delta}` })
-      .where(and(eq(modelSizes.modelColorId, change.colorId), eq(modelSizes.size, change.size), sql`${modelSizes.stock} >= ${Math.max(0, -change.delta)}`))
-      .returning({ id: modelSizes.id })
-    if (!changed.length) throw new UserError(change.delta < 0 ? 'المخزون غير كافٍ للمقاس المحدد.' : 'تعذر تحديث مخزون المقاس.')
-  }
 }
 
 export async function createOrder(input: OrderInput) {
