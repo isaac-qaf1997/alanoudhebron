@@ -1,0 +1,39 @@
+name: Opost status sync
+
+# Vercel's Hobby plan only allows daily cron jobs (vercel.json keeps one as a
+# backup). This free GitHub schedule calls the same protected endpoint every
+# 15 minutes. GitHub may delay scheduled runs by a few minutes under load.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opost-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call the Opost sync endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://alanoudhebron.ps' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::notice::CRON_SECRET is not configured in the repository secrets; skipping."
+            exit 0
+          fi
+          status=$(curl -sS -o response.json -w '%{http_code}' --max-time 90 \
+            -X POST -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/admin/opost/sync")
+          cat response.json; echo
+          if [ "$status" != "200" ]; then
+            echo "::error::Opost sync returned HTTP $status"
+            exit 1
+          fi
