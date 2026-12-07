@@ -1,47 +1,15 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { and, eq, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, or, type SQL } from 'drizzle-orm'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { couriers, modelColors, orderExchanges, orderItems, orders, shippingWebhookEvents } from '@/lib/db/schema'
+import { couriers, orders, shippingWebhookEvents } from '@/lib/db/schema'
+import { adjustOrderStock } from '@/lib/inventory'
 import { normalizeCarrierStatus } from '@/lib/shipping/dispatch'
 
 function safeEqual(a: string, b: string) {
   const left = Buffer.from(a)
   const right = Buffer.from(b)
   return left.length === right.length && timingSafeEqual(left, right)
-}
-
-async function restoreOrDeductStock(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], orderId: number, direction: 1 | -1) {
-  const [items, exchanges] = await Promise.all([
-    tx.select().from(orderItems).where(eq(orderItems.orderId, orderId)),
-    tx.select().from(orderExchanges).where(eq(orderExchanges.orderId, orderId)),
-  ])
-  const changes = new Map<string, { modelId: number; color: string; delta: number }>()
-  const add = (modelId: number | null, color: string | null, delta: number) => {
-    if (!modelId) return
-    if (!color) throw new Error('Cannot adjust inventory: an order line has no saved color.')
-    const key = `${modelId}\u0000${color}`
-    const current = changes.get(key)
-    if (current) current.delta += delta
-    else changes.set(key, { modelId, color, delta })
-  }
-  for (const item of items) add(item.modelId, item.color, direction * item.quantity)
-  for (const exchange of exchanges) {
-    add(exchange.newModelId, exchange.newColor, direction * exchange.newQty)
-    add(exchange.returnedModelId, exchange.returnedColor, -direction * exchange.returnedQty)
-  }
-  for (const change of changes.values()) {
-    if (change.delta === 0) continue
-    const updated = await tx.update(modelColors)
-      .set({ stock: sql`${modelColors.stock} + ${change.delta}` })
-      .where(and(
-        eq(modelColors.modelId, change.modelId),
-        eq(modelColors.color, change.color),
-        sql`${modelColors.stock} >= ${Math.max(0, -change.delta)}`,
-      ))
-      .returning({ id: modelColors.id })
-    if (updated.length !== 1) throw new Error('Inventory adjustment rejected: missing color or insufficient stock.')
-  }
 }
 
 function shouldApplyCarrierStatus(current: string, incoming: string) {
@@ -119,8 +87,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
 
     const wasInactive = order.status === 'cancelled' || order.status === 'returned'
     const isInactive = status === 'returned'
-    if (!wasInactive && isInactive) await restoreOrDeductStock(tx, order.id, 1)
-    if (wasInactive && !isInactive) await restoreOrDeductStock(tx, order.id, -1)
+    if (!wasInactive && isInactive) await adjustOrderStock(tx, order.id, 1)
+    if (wasInactive && !isInactive) await adjustOrderStock(tx, order.id, -1)
 
     const now = new Date()
     await tx.update(orders).set({

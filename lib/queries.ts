@@ -197,7 +197,10 @@ async function hydrateOrders(rows: Order[]) {
       courierName: courierNames.get(order.courierId ?? -1) ?? null,
       carrierStatusLabel: latestShipping?.providerLabel ?? order.shippingProviderStatus,
       carrierStatusUpdatedAt: latestShipping?.occurredAt ?? latestShipping?.recordedAt ?? order.shippingSyncedAt,
-      carrierTrackingNumber: order.trackingNumber || order.externalShipmentId,
+      // The carrier's public tracking number and its internal shipment id are different
+      // values; never show the internal id as if it were a tracking number.
+      carrierTrackingNumber: order.trackingNumber,
+      carrierShipmentId: order.externalShipmentId,
     }
   })
 }

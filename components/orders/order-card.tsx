@@ -94,7 +94,11 @@ export function OrderCard({ order, isAdmin }: { order: OrderDisplay; isAdmin: bo
           <span>
             {order.courierName ?? 'بدون شركة توصيل'}
             {order.carrierTrackingNumber ? ` · رقم التتبع: ${order.carrierTrackingNumber}` : ''}
+            {order.carrierShipmentId ? ` · رقم الشحنة لدى الشركة: ${order.carrierShipmentId}` : ''}
           </span>
+          {order.shippingError ? (
+            <span className="text-destructive">خطأ في مزامنة الشحنة: {order.shippingError}</span>
+          ) : null}
           {order.carrierStatusLabel ? (
             <span className="font-medium text-foreground">
               حالة الشركة: {order.carrierStatusLabel}
