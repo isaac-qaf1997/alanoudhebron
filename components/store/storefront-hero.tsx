@@ -53,9 +53,9 @@ const categories = [
   { title: 'العبايات', value: 'عبايات', image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794179205/alanoud/inventory/image_a251fbcc-36f7-4779-a9f2-19fb2641076e.webp' },
   { title: 'ثوب تطريز', value: 'أثواب', image: slides[2].image },
   { title: 'ثوب بناتي', value: 'أثواب بناتي', image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794179072/alanoud/inventory/image_7a846c8a-2c20-4a21-8bce-2843d704e4f4.webp' },
-  { title: 'فستان تطريز', value: 'فستان تطريز', image: slides[0].image },
-  { title: 'شالات تطريز', value: 'شالات تطريز', image: slides[1].image },
-  { title: 'جاكيت تطريز', value: 'جاكيت تطريز', image: slides[1].image },
+  { title: 'فستان تطريز', value: 'فستان تطريز', image: '/categories/dress-tatreez.webp' },
+  { title: 'شالات تطريز', value: 'شالات تطريز', image: '/categories/shawl-tatreez.webp' },
+  { title: 'جاكيت تطريز', value: 'جاكيت تطريز', image: '/categories/jacket-tatreez.webp' },
 ]
 
 /** Arch-topped category cards; a horizontal scroller on phones, a row on desktop. */
@@ -66,7 +66,7 @@ export function CategoryArches() {
         <Link key={category.title} href={`/shop?category=${encodeURIComponent(category.value)}#products`} className="group w-[42%] shrink-0 snap-start sm:w-auto">
           <div className="relative aspect-[3/4.4] overflow-hidden rounded-t-full border border-gold/30 bg-ink-3 p-1.5 transition group-hover:border-gold">
             <div className="relative h-full overflow-hidden rounded-t-full">
-              <Image src={category.image} alt={category.title} fill sizes="(max-width: 640px) 42vw, (max-width: 1024px) 33vw, 16vw" className="object-cover transition duration-700 group-hover:scale-105" />
+              <Image src={category.image} alt={category.title} fill sizes="(max-width: 640px) 42vw, (max-width: 1024px) 33vw, 16vw" className="object-cover object-[center_25%] transition duration-700 group-hover:scale-105" />
               <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
             </div>
           </div>
