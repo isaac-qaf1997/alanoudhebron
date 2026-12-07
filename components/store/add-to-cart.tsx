@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { notifyCartChange } from '@/components/store/store-header'
 
 const KEY = 'alanoud-cart-v1'
 type SizeVariant = { size: string; stock: number | null }
@@ -65,6 +66,7 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
     }
 
     localStorage.setItem(KEY, JSON.stringify(items))
+    notifyCartChange()
     setMessage(sizeVariants.length
       ? `تمت إضافة ${additions.length} مقاس/مقاسات إلى السلة`
       : 'تمت إضافة المنتج إلى السلة')
@@ -73,29 +75,35 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
   }
 
   return (
-    <div className="mt-8 space-y-5 text-[#f3dfbd]">
-      <label className="block text-sm font-semibold">
-        اختاري اللون
-        <select
-          value={color}
-          onChange={(event) => {
-            setColor(event.target.value)
-            setSelectedSizes({})
-            setQuantity(1)
-            setMessage('')
-          }}
-          className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#1b140f] p-3 text-[#f5e5ca]"
-        >
-          {colors.map((variant) => <option key={variant.color} value={variant.color}>{variant.color}</option>)}
-        </select>
-      </label>
+    <div className="space-y-6 text-ivory">
+      <fieldset>
+        <legend className="text-sm font-semibold text-ivory">اللون: <span className="font-normal text-sand">{color}</span></legend>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {colors.map((variant) => (
+            <button
+              key={variant.color}
+              type="button"
+              aria-pressed={variant.color === color}
+              onClick={() => {
+                setColor(variant.color)
+                setSelectedSizes({})
+                setQuantity(1)
+                setMessage('')
+              }}
+              className={`rounded-full border px-5 py-2.5 text-sm transition ${variant.color === color ? 'border-gold bg-gold/15 text-gold-light' : 'border-gold/25 text-sand hover:border-gold/60 hover:text-ivory'}`}
+            >
+              {variant.color}
+            </button>
+          ))}
+        </div>
+      </fieldset>
 
       {selected && (selected.imageUrl || selected.galleryUrls.length) ? (
         <div className="space-y-2">
-          <p className="text-sm font-semibold">صور لون {selected.color}</p>
+          <p className="text-sm font-semibold text-ivory">صور لون {selected.color}</p>
           <div className="flex flex-wrap gap-2">
             {[selected.imageUrl, ...(selected.galleryUrls ?? [])].filter((url): url is string => Boolean(url)).map((url, index) => (
-              <img key={url + index} src={url} alt={`لون ${selected.color} - صورة ${index + 1}`} loading="lazy" className="size-20 rounded-lg border border-[#8f6a39] object-cover" />
+              <img key={url + index} src={url} alt={`لون ${selected.color} - صورة ${index + 1}`} loading="lazy" className="size-20 rounded-xl border border-gold/30 object-cover" />
             ))}
           </div>
         </div>
@@ -103,7 +111,7 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
 
       {sizeVariants.length > 0 ? (
         <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold">اختاري المقاس أو أكثر</legend>
+          <legend className="text-sm font-semibold text-ivory">المقاس <span className="font-normal text-sand">(يمكنكِ اختيار أكثر من مقاس)</span></legend>
           <div className="flex flex-wrap gap-2">
             {availableSizes.map((variant) => {
               const active = variant.size in selectedSizes
@@ -113,7 +121,7 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleSize(variant.size)}
-                  className={`min-w-14 rounded-xl border px-4 py-3 text-sm font-semibold transition ${active ? 'border-[#e1bd82] bg-[#d3aa6d] text-[#1a120b]' : 'border-[#765b3b] bg-[#1b140f] text-[#f3dfbd] hover:border-[#d6b276]'}`}
+                  className={`min-w-14 rounded-xl border px-4 py-3 text-sm font-semibold transition ${active ? 'border-gold bg-gold text-ink' : 'border-gold/25 text-ivory hover:border-gold/60'}`}
                 >
                   {variant.size}
                 </button>
@@ -126,10 +134,10 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
                 const variant = sizeVariants.find((entry) => entry.size === size)
                 const max = Math.min(20, variant?.stock ?? 500)
                 return (
-                  <div key={size} className="flex items-center justify-between gap-3 rounded-xl border border-[#765b3b] bg-[#1b140f] p-3">
+                  <div key={size} className="flex items-center justify-between gap-3 rounded-xl border border-gold/20 bg-ink-2 p-3">
                     <span className="text-sm font-semibold">مقاس {size}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-stone-500">الكمية</span>
+                      <span className="text-xs text-sand">الكمية</span>
                       <input
                         aria-label={`كمية مقاس ${size}`}
                         type="number"
@@ -140,7 +148,7 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
                           const next = Math.max(1, Math.min(max, Number(event.target.value) || 1))
                           setSelectedSizes((current) => ({ ...current, [size]: next }))
                         }}
-                        className="w-20 rounded-lg border p-2 text-center"
+                        className="w-20 rounded-lg border border-gold/25 bg-ink p-2 text-center text-ivory"
                       />
                     </div>
                   </div>
@@ -148,11 +156,11 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
               })}
             </div>
           ) : (
-            <p className="text-xs text-stone-500">اضغطي على المقاسات المطلوبة، وبعدها حددي كمية كل مقاس.</p>
+            <p className="text-xs text-sand">اضغطي على المقاسات المطلوبة، وبعدها حددي كمية كل مقاس.</p>
           )}
         </fieldset>
       ) : (
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-semibold text-ivory">
           الكمية
           <input
             type="number"
@@ -160,7 +168,7 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
             max={Math.min(20, stock)}
             value={quantity}
             onChange={(event) => setQuantity(Math.max(1, Math.min(20, stock, Number(event.target.value) || 1)))}
-            className="mt-2 w-28 rounded-xl border bg-white p-3"
+            className="mt-2 w-28 rounded-xl border border-gold/25 bg-ink-2 p-3 text-ivory"
           />
         </label>
       )}
@@ -169,12 +177,12 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
         type="button"
         onClick={add}
         disabled={!selected || (sizeVariants.length > 0 ? chosenCount === 0 : quantity < 1 || quantity > Math.min(20, stock))}
-        className="rounded-full bg-[#765637] px-7 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+        className="h-13 min-h-12 w-full rounded-full bg-gold px-7 font-bold text-ink transition hover:bg-gold-light disabled:cursor-not-allowed disabled:opacity-40"
       >
         أضيفي إلى السلة
       </button>
       {message && (
-        <p role="status" className="text-sm text-green-700">
+        <p role="status" className="text-sm text-gold-light">
           {message} · <Link className="underline" href="/cart">عرض السلة</Link>
         </p>
       )}

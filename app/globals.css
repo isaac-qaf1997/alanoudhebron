@@ -6,6 +6,17 @@
 
 @theme inline {
   --font-sans: var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-amiri), var(--font-arabic), serif;
+  /* Storefront palette: ink black, warm gold, ivory, Hebron embroidery red. */
+  --color-ink: #0c0907;
+  --color-ink-2: #15100c;
+  --color-ink-3: #1e1712;
+  --color-gold: #c9a36b;
+  --color-gold-light: #ead2a2;
+  --color-gold-deep: #8f6a39;
+  --color-ivory: #f4ead8;
+  --color-sand: #b9a586;
+  --color-tatreez: #a3342c;
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
@@ -77,3 +88,11 @@
     filter: invert(0.8);
   }
 }
+
+/* Storefront: soft entrance for hero copy; disabled for reduced motion. */
+@keyframes store-rise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+.store-rise { animation: store-rise .9s cubic-bezier(.2,.7,.2,1) both }
+@keyframes store-zoom { from { transform: scale(1.08) } to { transform: scale(1) } }
+.store-zoom { animation: store-zoom 9s ease-out both }
+@media (prefers-reduced-motion: reduce) { .store-rise, .store-zoom { animation: none } }
+.no-scrollbar { scrollbar-width: none } .no-scrollbar::-webkit-scrollbar { display: none }

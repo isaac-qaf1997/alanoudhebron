@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { whatsAppLink } from '@/lib/constants'
+import { notifyCartChange } from '@/components/store/store-header'
 import { useRouter } from 'next/navigation'
 import { checkStoreCoupon, submitStoreOrder } from '@/app/store-actions'
 import { CITY_REGIONS, REGIONS } from '@/lib/constants'
@@ -67,6 +68,7 @@ export default function CheckoutForm({ products }: { products: Product[] }) {
       const result = await submitStoreOrder({ ...form, items, couponCode: appliedCoupon?.code, checkoutRequestKey: requestKey.current })
       if (!result.ok) { setError(result.error); return }
       localStorage.removeItem(KEY)
+      notifyCartChange()
       sessionStorage.removeItem('alanoud-checkout-request-v1')
       requestKey.current = null
       setDone(result.orderId)

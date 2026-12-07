@@ -3,51 +3,76 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { whatsAppLink } from '@/lib/constants'
 
 const slides = [
-  { image: 'https://res.cloudinary.com/genxurzp/image/upload/v1793931422/alanoud/inventory/image_dbfca2b9-2439-4dc2-8dd9-b0829f8d2b2c.jpg', alt: 'إطلالة مطرزة من تشكيلة العنود', title: 'أناقة تحكي حكاية', description: 'من التراث .. نستلهم الجمال' },
-  { image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794062248/alanoud/inventory/image_83fd64b8-73f5-480d-a29f-12b12e35f2ad.jpg', alt: 'تصميم مطرز من متجر العنود', title: 'جمالكِ في التفاصيل', description: 'من التراث .. نستلهم الجمال' },
-  { image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794180954/alanoud/inventory/image_3f57d616-da2c-447a-ba58-2537da38432a.webp', alt: 'تشكيلة أزياء من العنود', title: 'أناقة لكل حكاية', description: 'من التراث .. نستلهم الجمال' },
-]
-const categories = [
-  { title: 'ثوب تطريز', value: 'أثواب', image: slides[2].image },
-  { title: 'ثوب بناتي', value: 'أثواب بناتي', image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794179072/alanoud/inventory/image_7a846c8a-2c20-4a21-8bce-2843d704e4f4.webp' },
-  { title: 'عبايات', value: 'عبايات', image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794179205/alanoud/inventory/image_a251fbcc-36f7-4779-a9f2-19fb2641076e.webp' },
-  { title: 'جاكيت تطريز', value: 'جاكيت تطريز', image: slides[1].image },
-  { title: 'شالات تطريز', value: 'شالات تطريز', image: slides[0].image },
-  { title: 'فستان تطريز', value: 'فستان تطريز', image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794179072/alanoud/inventory/image_7a846c8a-2c20-4a21-8bce-2843d704e4f4.webp' },
+  { image: 'https://res.cloudinary.com/genxurzp/image/upload/v1793931422/alanoud/inventory/image_dbfca2b9-2439-4dc2-8dd9-b0829f8d2b2c.jpg', alt: 'إطلالة مطرزة من تشكيلة العنود', title: 'أناقةٌ تحكي حكاية', description: 'أثواب مطرزة وعبايات مختارة بعناية، من تراث الخليل إلى إطلالتكِ.' },
+  { image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794062248/alanoud/inventory/image_83fd64b8-73f5-480d-a29f-12b12e35f2ad.jpg', alt: 'تصميم مطرز من متجر العنود', title: 'جمالكِ في التفاصيل', description: 'غرزة بعد غرزة، تطريز يليق بمناسباتكِ وأيامكِ.' },
+  { image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794180954/alanoud/inventory/image_3f57d616-da2c-447a-ba58-2537da38432a.webp', alt: 'تشكيلة أزياء من العنود', title: 'إرثٌ يُلبَس بفخر', description: 'قطع تجمع روح التراث الفلسطيني مع قصّات عصرية.' },
 ]
 
 export function StorefrontHero() {
-  const [activeSlide, setActiveSlide] = useState(0)
+  const [active, setActive] = useState(0)
   useEffect(() => {
-    const timer = window.setInterval(() => setActiveSlide((current) => (current + 1) % slides.length), 6500)
+    const timer = window.setInterval(() => setActive((current) => (current + 1) % slides.length), 7000)
     return () => window.clearInterval(timer)
   }, [])
+  const slide = slides[active]
 
-  return <section id="collections" className="mx-auto max-w-[1500px] bg-[#f7f1e9] px-3 pb-5 pt-3 sm:px-6 sm:pt-5">
-    <div className="relative isolate min-h-[430px] overflow-hidden rounded-[3px] bg-[#251810] shadow-[0_14px_35px_rgba(55,37,22,.18)] sm:min-h-[550px]">
-      {slides.map((slide, index) => <div key={slide.image} aria-hidden={index !== activeSlide} className={`absolute inset-0 transition-opacity duration-1000 ${index === activeSlide ? 'opacity-100' : 'opacity-0'}`}>
-        <Image src={slide.image} alt={slide.alt} fill priority={index === 0} sizes="(max-width: 768px) 100vw, 94vw" className="object-cover object-[68%_center]" />
-      </div>)}
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(22,14,9,.08)_0%,rgba(27,17,11,.35)_45%,rgba(25,16,10,.78)_100%)]" />
-      <div className="relative z-10 flex min-h-[430px] items-center justify-start px-6 py-12 sm:min-h-[550px] sm:px-14 lg:px-20">
-        <div className="max-w-[460px] text-center text-[#f5e4ce] sm:text-right">
-          <h1 className="text-4xl font-semibold leading-[1.45] drop-shadow-[0_3px_16px_rgba(0,0,0,.65)] sm:text-5xl lg:text-6xl">{slides[activeSlide].title}</h1>
-          <p className="mt-4 text-sm text-[#f0d8bb] sm:text-base">{slides[activeSlide].description}</p>
-          <Link href="/shop#products" className="mt-7 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#e7c7a4] px-8 text-sm font-bold text-[#39271a] shadow-md transition hover:-translate-y-0.5 hover:bg-[#f0d6b8]">تسوّقي الآن <span aria-hidden="true">←</span></Link>
-          <div className="mt-7 flex items-center justify-center gap-2 sm:justify-start" aria-label="اختيار صورة الواجهة">
-            {slides.map((slide, index) => <button key={slide.image} type="button" onClick={() => setActiveSlide(index)} aria-label={`عرض الصورة ${index + 1}`} aria-pressed={activeSlide === index} className={`h-2 rounded-full transition-all ${activeSlide === index ? 'w-7 bg-[#f0d1ae]' : 'w-2 bg-[#c4a587]/70'}`} />)}
+  return (
+    <section aria-label="واجهة المتجر" className="relative isolate overflow-hidden bg-ink">
+      <div className="relative min-h-[78svh] sm:min-h-[640px]">
+        {slides.map((item, index) => (
+          <div key={item.image} aria-hidden={index !== active} className={`absolute inset-0 transition-opacity duration-[1400ms] ${index === active ? 'opacity-100' : 'opacity-0'}`}>
+            <Image src={item.image} alt={item.alt} fill priority={index === 0} sizes="100vw" className={`object-cover object-[60%_center] ${index === active ? 'store-zoom' : ''}`} />
+          </div>
+        ))}
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-ink/10 sm:bg-gradient-to-l sm:from-ink/90 sm:via-ink/40 sm:to-transparent" />
+        <div className="relative z-10 mx-auto flex min-h-[78svh] max-w-7xl items-end px-5 pb-14 sm:min-h-[640px] sm:items-center sm:px-6 sm:pb-0">
+          <div key={active} className="max-w-xl text-center sm:text-right">
+            <p className="store-rise text-[11px] font-semibold tracking-[.32em] text-gold">تشكيلة العنود</p>
+            <h1 className="store-rise mt-4 font-display text-[42px] leading-[1.35] text-ivory [animation-delay:.1s] sm:text-6xl sm:leading-[1.3]">{slide.title}</h1>
+            <p className="store-rise mt-4 text-[15px] leading-8 text-ivory/80 [animation-delay:.2s] sm:text-lg">{slide.description}</p>
+            <div className="store-rise mt-8 flex flex-col gap-3 [animation-delay:.3s] sm:flex-row">
+              <Link href="/shop#products" className="inline-flex h-13 min-h-12 items-center justify-center rounded-full bg-gold px-9 text-sm font-bold text-ink transition hover:bg-gold-light">تسوّقي التشكيلة</Link>
+              <a href={whatsAppLink('مرحباً، بدي أشوف التشكيلة الجديدة')} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center rounded-full border border-ivory/40 px-9 text-sm font-semibold text-ivory backdrop-blur-sm transition hover:border-gold hover:text-gold-light">اطلبي عبر واتساب</a>
+            </div>
           </div>
         </div>
+        <div className="absolute inset-x-0 bottom-5 z-10 flex justify-center gap-2" role="group" aria-label="اختيار صورة الواجهة">
+          {slides.map((item, index) => (
+            <button key={item.image} type="button" onClick={() => setActive(index)} aria-label={`عرض الصورة ${index + 1}`} aria-pressed={active === index} className={`h-1.5 rounded-full transition-all ${active === index ? 'w-8 bg-gold' : 'w-3 bg-ivory/40'}`} />
+          ))}
+        </div>
       </div>
+    </section>
+  )
+}
+
+const categories = [
+  { title: 'العبايات', value: 'عبايات', image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794179205/alanoud/inventory/image_a251fbcc-36f7-4779-a9f2-19fb2641076e.webp' },
+  { title: 'ثوب تطريز', value: 'أثواب', image: slides[2].image },
+  { title: 'ثوب بناتي', value: 'أثواب بناتي', image: 'https://res.cloudinary.com/genxurzp/image/upload/v1794179072/alanoud/inventory/image_7a846c8a-2c20-4a21-8bce-2843d704e4f4.webp' },
+  { title: 'فستان تطريز', value: 'فستان تطريز', image: '/categories/dress-tatreez.webp' },
+  { title: 'شالات تطريز', value: 'شالات تطريز', image: '/categories/shawl-tatreez.webp' },
+  { title: 'جاكيت تطريز', value: 'جاكيت تطريز', image: '/categories/jacket-tatreez.webp' },
+]
+
+/** Arch-topped category cards; a horizontal scroller on phones, a row on desktop. */
+export function CategoryArches() {
+  return (
+    <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+      {categories.map((category) => (
+        <Link key={category.title} href={`/shop?category=${encodeURIComponent(category.value)}#products`} className="group w-[42%] shrink-0 snap-start sm:w-auto">
+          <div className="relative aspect-[3/4.4] overflow-hidden rounded-t-full border border-gold/30 bg-ink-3 p-1.5 transition group-hover:border-gold">
+            <div className="relative h-full overflow-hidden rounded-t-full">
+              <Image src={category.image} alt={category.title} fill sizes="(max-width: 640px) 42vw, (max-width: 1024px) 33vw, 16vw" className="object-cover object-[center_25%] transition duration-700 group-hover:scale-105" />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
+            </div>
+          </div>
+          <p className="mt-3 text-center font-display text-lg text-ivory transition group-hover:text-gold-light">{category.title}</p>
+        </Link>
+      ))}
     </div>
-    <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-      {categories.map((category) => <Link key={category.title} href={`/shop?category=${encodeURIComponent(category.value)}`} className="group relative isolate aspect-[1/1.02] overflow-hidden rounded-xl bg-[#e7dbcd] shadow-[0_4px_14px_rgba(54,37,23,.12)]">
-        <Image src={category.image} alt={category.title} fill sizes="(max-width: 640px) 50vw, 33vw" className="object-cover transition duration-700 group-hover:scale-105" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#160e09]/85 via-transparent to-transparent" />
-        <span className="absolute inset-x-2 bottom-3 text-center text-xs font-bold text-white drop-shadow sm:text-sm">{category.title} ←</span>
-      </Link>)}
-    </div>
-  </section>
+  )
 }

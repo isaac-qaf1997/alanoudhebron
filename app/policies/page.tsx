@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { StoreHeader } from '@/components/store/store-header'
+import { StoreFooter } from '@/components/store/store-footer'
 
 export const metadata = {
   title: 'سياسات المتجر | العنود للزي الشرعي',
@@ -47,9 +49,9 @@ function BulletList({ items }: { items: string[] }) {
 
 export default function PoliciesPage() {
   return (
-    <main dir="rtl" className="min-h-dvh bg-[#100b08] px-4 py-8 text-[#f3dfbd] sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-4xl">
-        <Link href="/shop" className="inline-flex items-center gap-2 text-sm font-semibold text-[#d9b475] transition hover:text-[#f3dfbd]">← العودة إلى متجر العنود</Link>
+    <main dir="rtl" className="min-h-dvh bg-ink text-[#f3dfbd]">
+      <StoreHeader />
+      <div className="mx-auto max-w-4xl px-4 py-4 sm:px-6 sm:py-8">
 
         <header className="relative my-8 overflow-hidden rounded-3xl border border-[#bd9457]/70 bg-gradient-to-br from-[#2b2016] via-[#19120d] to-[#100b08] px-6 py-10 text-center shadow-[0_20px_60px_rgba(0,0,0,.35)] sm:my-10 sm:px-10 sm:py-14">
           <div className="pointer-events-none absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(ellipse at 50% 0%, #d2a968 0, transparent 58%)' }} />
@@ -106,9 +108,9 @@ export default function PoliciesPage() {
 
         <footer className="mt-8 border-t border-[#8f6a39]/50 pt-6 text-center">
           <Link href="/shop" className="inline-flex rounded-full border border-[#c69b5a] bg-[#c69b5a] px-7 py-3 text-sm font-bold text-[#1b140f] transition hover:bg-[#e0bd84]">العودة إلى التسوّق</Link>
-          <p className="mt-5 text-xs text-[#9f8a6b]">العنود للزي الشرعي · الخليل</p>
         </footer>
       </div>
+      <StoreFooter />
     </main>
   )
 }

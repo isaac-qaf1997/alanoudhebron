@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { IBM_Plex_Sans_Arabic } from 'next/font/google'
+import { Amiri, IBM_Plex_Sans_Arabic } from 'next/font/google'
 import './globals.css'
 export const dynamic = 'force-dynamic'
 // Keep server-side work close to the Neon database in Frankfurt.
@@ -9,6 +9,12 @@ const arabic = IBM_Plex_Sans_Arabic({
   subsets: ['arabic'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-arabic',
+})
+// Classic Naskh display face for storefront headings.
+const display = Amiri({
+  subsets: ['arabic'],
+  weight: ['400', '700'],
+  variable: '--font-amiri',
 })
 
 const brandImage =
@@ -51,7 +57,7 @@ export default async function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ar" dir="rtl" className={arabic.variable}>
+    <html lang="ar" dir="rtl" className={`${arabic.variable} ${display.variable}`}>
       <body className="min-h-dvh antialiased">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}

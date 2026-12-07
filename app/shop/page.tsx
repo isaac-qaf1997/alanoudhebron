@@ -1,88 +1,85 @@
 import Link from 'next/link'
-import Image from 'next/image'
-import { Truck, Search, UserRound, ShoppingCart, Mail, ShieldCheck, RefreshCw } from 'lucide-react'
-import { getCurrentUser } from '@/lib/auth/session'
+import { Banknote, MessageCircle, RefreshCw, Truck } from 'lucide-react'
 import { getStoreProducts } from '@/lib/queries'
 import { cloudinaryImageUrl } from '@/lib/images'
 import { whatsAppLink } from '@/lib/constants'
 import { ProductGrid } from '@/components/store/product-grid'
-import { StorefrontHero } from '@/components/store/storefront-hero'
+import { CategoryArches, StorefrontHero } from '@/components/store/storefront-hero'
+import { StoreHeader } from '@/components/store/store-header'
+import { StoreFooter } from '@/components/store/store-footer'
+import { SectionHeading, TatreezEmblem } from '@/components/store/tatreez'
 
 export const metadata = {
   title: 'العنود للزي الشرعي | الخليل',
-  description: 'العنود للزي الشرعي من الخليل — أثواب فلسطينية وعبايات وفساتين مطرزة.',
+  description: 'العنود للزي الشرعي من الخليل — أثواب فلسطينية مطرزة وعبايات وفساتين وشالات تطريز، مع الدفع عند الاستلام.',
 }
 
-const socialLinks = [
-  { href: 'https://www.facebook.com/Alanoudhebron/', label: 'فيسبوك', mark: 'f' },
-  { href: 'https://www.instagram.com/alanoudhebron/', label: 'إنستغرام', mark: '◎' },
-  { href: whatsAppLink(), label: 'واتساب', mark: 'واتساب' },
+const promises = [
+  { icon: Banknote, title: 'الدفع عند الاستلام', text: 'افحصي طردكِ قبل الدفع' },
+  { icon: Truck, title: 'توصيل لكل فلسطين', text: 'خلال 2–5 أيام عمل' },
+  { icon: RefreshCw, title: 'تبديل خلال 24 ساعة', text: 'حسب سياسة المتجر' },
+  { icon: MessageCircle, title: 'خدمة على واتساب', text: 'نساعدكِ باختيار المقاس' },
 ]
-
-function Logo() {
-  return <div aria-label="شعار العنود للزي الشرعي" role="img" className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden sm:h-14 sm:w-14">
-    <Image src={cloudinaryImageUrl("https://res.cloudinary.com/genxurzp/image/upload/v1794181046/alanoud/inventory/image_ee910985-ebde-4d84-b448-11a4b3d04e76.webp", 180)!} alt="شعار العنود" width={180} height={180} className="h-full w-full object-contain" />
-  </div>
-}
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const params = await searchParams
-  const [userResult, productsResult] = await Promise.allSettled([getCurrentUser(), getStoreProducts()])
-  const currentUser = userResult.status === 'fulfilled' ? userResult.value : null
-  const products = productsResult.status === 'fulfilled' ? productsResult.value : []
+  const category = typeof params.category === 'string' ? params.category : ''
+  const products = await getStoreProducts().catch(() => [])
   const available = products.map((product) => {
     const variants = product.colors.filter((color) => color.sizes.length ? color.sizes.some((size) => size.stock === null || size.stock > 0) : color.stock === null || color.stock > 0)
     return { ...product, imageUrl: cloudinaryImageUrl(variants.find((variant) => variant.imageUrl)?.imageUrl || product.imageUrl, 640), variants, stock: variants.reduce((sum, variant) => sum + (variant.sizes.length ? variant.sizes.reduce((n, size) => n + (size.stock ?? 1), 0) : (variant.stock ?? 1)), 0) }
   }).filter((product) => product.stock > 0)
 
-  return <main dir="rtl" className="min-h-dvh overflow-hidden bg-[#f7f1e9] text-[#30251c]">
-    <div className="flex items-center justify-center gap-2 bg-[#211710] px-3 py-2 text-center text-[11px] font-medium text-[#f3e4cf] sm:text-xs"><Truck className="size-4 text-[#d9b98c]" /> شحن لجميع مناطق فلسطين</div>
-    <header className="relative z-30 bg-[#f8f3ec] text-[#35271d] shadow-sm">
-      <div className="mx-auto flex max-w-[1450px] items-center justify-between gap-3 px-4 py-3 sm:px-7">
-        <Link href="/shop" aria-label="الرئيسية" className="flex shrink-0 items-center gap-2">
-          <Logo />
-          <span className="leading-tight"><span className="block text-2xl font-semibold text-[#3b291e] sm:text-3xl">العنود</span><span className="mt-0.5 block text-[9px] tracking-wide text-[#92734f] sm:text-[10px]">للزي الشرعي · الخليل</span></span>
-        </Link>
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <Link href="/shop#products" aria-label="البحث عن منتج" className="flex h-9 min-w-0 items-center gap-2 rounded-full bg-[#e9dfd3] px-3 text-[11px] text-[#756657] sm:w-56 sm:px-4 sm:text-xs"><Search className="size-4 shrink-0" /><span className="truncate">ابحث عن منتج...</span></Link>
-          <Link href={currentUser ? (currentUser.role === 'admin' ? '/admin' : '/staff') : '/login'} aria-label="حسابي" className="grid size-9 shrink-0 place-items-center rounded-full text-[#463528] transition hover:bg-[#e9dfd3]"><UserRound className="size-5" /></Link>
-          <Link href="/cart" aria-label="سلة التسوق" className="relative grid size-9 shrink-0 place-items-center rounded-full text-[#463528] transition hover:bg-[#e9dfd3]"><ShoppingCart className="size-5" /><span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-[#a94435] text-[9px] font-bold text-white">0</span></Link>
+  return (
+    <main dir="rtl" className="min-h-dvh bg-ink text-ivory">
+      <StoreHeader />
+      <StorefrontHero />
+
+      <section aria-label="مزايا الشراء" className="border-y border-gold/15 bg-ink-2">
+        <ul className="mx-auto grid max-w-7xl grid-cols-2 gap-y-6 px-5 py-7 sm:px-6 lg:grid-cols-4">
+          {promises.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex flex-col items-center gap-2 text-center sm:flex-row sm:justify-center sm:gap-3 sm:text-right">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full border border-gold/30 text-gold"><Icon className="size-5" strokeWidth={1.6} /></span>
+              <span><span className="block text-sm font-semibold text-ivory">{title}</span><span className="mt-0.5 block text-xs text-sand">{text}</span></span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 pt-16 sm:px-6 sm:pt-20">
+        <SectionHeading eyebrow="تسوّقي حسب القسم" title="تشكيلات العنود" />
+        <CategoryArches />
+      </section>
+
+      <section id="products" className="mx-auto max-w-7xl scroll-mt-28 px-5 pt-16 sm:px-6 sm:pt-20">
+        <SectionHeading eyebrow="وصل حديثاً" title="أحدث القطع" subtitle="اختاري القطعة، ثم اللون والمقاس، واطلبيها من المتجر أو عبر واتساب." />
+        <ProductGrid key={category} products={available.map(({ id, name, category, price, imageUrl, variants }) => ({ id, name, category, price, imageUrl, variants: variants.map((variant) => ({ color: variant.color })) }))} initialCategory={category} />
+      </section>
+
+      <section className="mx-auto mt-20 max-w-7xl px-5 sm:px-6">
+        <div className="relative overflow-hidden rounded-[28px] border border-gold/20 bg-ink-2 px-6 py-12 sm:px-12 sm:py-16">
+          <TatreezEmblem className="pointer-events-none absolute -left-10 -top-10 size-64 text-gold opacity-[.08] sm:size-80" />
+          <TatreezEmblem className="pointer-events-none absolute -bottom-16 -right-12 size-56 text-gold opacity-[.05]" />
+          <div className="relative mx-auto max-w-2xl text-center">
+            <p className="text-[11px] font-semibold tracking-[.28em] text-gold">حكايتنا</p>
+            <h2 className="mt-3 font-display text-3xl leading-snug text-ivory sm:text-4xl">من الخليل، غرزةً بعد غرزة</h2>
+            <p className="mt-5 text-[15px] leading-8 text-sand">التطريز الفلسطيني ليس زينةً فقط؛ هو ذاكرة وهوية تنتقل من جيل إلى جيل. في العنود نختار أثوابنا وعباياتنا لتحمل هذه الروح بقصّات تناسب يومكِ ومناسباتكِ، مع اهتمام بجودة القماش ودقة التفاصيل.</p>
+            <Link href="/policies" className="mt-7 inline-block text-sm text-gold-light underline underline-offset-8 hover:text-gold">تعرّفي على سياسة التبديل والتوصيل</Link>
+          </div>
         </div>
-      </div>
-      <nav aria-label="القائمة الرئيسية" className="bg-[#38271d] text-[#f4e8d8]">
-        <div className="mx-auto flex max-w-[1450px] items-center justify-center gap-5 overflow-x-auto whitespace-nowrap px-4 py-3 text-[11px] sm:gap-8 sm:px-7 sm:text-xs">
-          <Link href="/shop" className="border-b border-[#e2c39b] pb-1 font-semibold">الرئيسية</Link>
-          <Link href="/shop?category=عبايات" className="transition hover:text-[#e4c39a]">العبايات</Link>
-          <Link href="/shop?category=أثواب" className="transition hover:text-[#e4c39a]">الأثواب الفلسطينية</Link>
-          <Link href="/shop?category=فستان%20تطريز" className="transition hover:text-[#e4c39a]">فساتين تطريز</Link>
-          <Link href="/shop?category=شالات%20تطريز" className="transition hover:text-[#e4c39a]">شالات تطريز</Link>
-          <Link href="/shop?category=جاكيت%20تطريز" className="transition hover:text-[#e4c39a]">جاكيت تطريز</Link>
-          <Link href="/policies" className="transition hover:text-[#e4c39a]">المزيد</Link>
-          {currentUser?.role === 'admin' ? <Link href="/admin" className="transition hover:text-[#e4c39a]">الإدارة</Link> : null}
+      </section>
+
+      <section className="mx-auto mt-16 max-w-7xl px-5 sm:px-6">
+        <div className="flex flex-col items-center justify-between gap-6 rounded-[28px] bg-gold px-6 py-10 text-center text-ink sm:flex-row sm:px-12 sm:text-right">
+          <div>
+            <h2 className="font-display text-3xl">تفضّلين الطلب عبر واتساب؟</h2>
+            <p className="mt-2 text-sm leading-7 text-ink/75">أرسلي لنا صورة القطعة أو اسمها، ونساعدكِ باختيار اللون والمقاس ونثبّت طلبكِ.</p>
+          </div>
+          <a href={whatsAppLink('مرحباً، بدي أطلب من العنود')} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-ink px-9 text-sm font-bold text-gold-light transition hover:bg-ink-3">راسلينا الآن</a>
         </div>
-      </nav>
-    </header>
-    <StorefrontHero />
-    <section id="products" className="mx-auto max-w-[1450px] px-4 pb-10 pt-2 sm:px-7 sm:pb-14">
-      <div className="mb-6 flex items-center justify-center gap-3 text-center"><span className="h-px w-12 bg-[#b18b60]" /><div><p className="text-[9px] tracking-[.2em] text-[#a2825e]">AL ANOUD COLLECTION</p><h2 className="mt-1 text-2xl font-bold text-[#30251c]">أحدث المنتجات</h2></div><span className="h-px w-12 bg-[#b18b60]" /></div>
-      <ProductGrid products={available.map(({ id, name, category, price, imageUrl, variants }) => ({ id, name, category, price, imageUrl, variants: variants.map((variant) => ({ color: variant.color })) }))} initialCategory={typeof params.category === 'string' ? params.category : ''} />
-    </section>
-    <section className="border-y border-[#d9cbbb] bg-[#f1e8dc] px-4 py-6 sm:px-7">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 text-center sm:grid-cols-3 sm:divide-x sm:divide-x-reverse sm:divide-[#d5c5b2]">
-        <div className="flex items-center justify-center gap-3"><ShieldCheck className="size-7 text-[#74553a]" /><span className="text-xs font-semibold text-[#4b392b]">دفع عند الاستلام</span></div>
-        <div className="flex items-center justify-center gap-3"><RefreshCw className="size-7 text-[#74553a]" /><span className="text-xs font-semibold text-[#4b392b]">إمكانية الاستبدال خلال 24 ساعة</span></div>
-        <div className="flex items-center justify-center gap-3"><Truck className="size-7 text-[#74553a]" /><span className="text-xs font-semibold text-[#4b392b]">شحن سريع لكل مناطق فلسطين</span></div>
-      </div>
-    </section>
-    <footer className="relative mt-0 overflow-hidden bg-[#211710] px-5 py-10 text-center text-[#f0e2d0]">
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-16 opacity-25" style={{backgroundImage:'repeating-linear-gradient(45deg, transparent 0 8px, #b64c3e 8px 10px, transparent 10px 18px)'}} />
-      <div className="relative mx-auto max-w-4xl">
-        <p className="text-xl font-bold text-[#f0d8b8]">كوني دائماً على اطلاع</p><p className="mt-2 text-sm text-[#ddcbb5]">بأحدث التصاميم والعروض</p>
-        <a href={whatsAppLink('مرحباً، بدي أعرف عن التصاميم والعروض الجديدة')} target="_blank" rel="noopener noreferrer" className="mx-auto mt-5 flex h-12 max-w-md items-center justify-center rounded-full bg-[#dfc09a] px-6 text-sm font-bold text-[#342317] transition hover:bg-[#edcfaa]">تابعينا على واتساب</a>
-        <div className="mt-7 flex items-center justify-center gap-3">{socialLinks.map(({ href, label, mark }) => <a key={label} href={href} target="_blank" rel="noreferrer" aria-label={label} className="rounded-full border border-[#796344] px-3 py-2 text-xs text-[#e5cba8] transition hover:bg-[#383025]">{mark}</a>)}</div>
-        <Link href="/policies" className="mt-5 inline-block text-xs text-[#d8bd99] underline underline-offset-4">سياسة التبديل والترجيع</Link>
-        <div className="mt-5 flex items-center justify-center gap-2 text-[10px] text-[#b8a38a]"><Mail className="size-3" /> العنود للزي الشرعي · الخليل</div>
-      </div>
-    </footer>
-  </main>
+      </section>
+
+      <StoreFooter />
+    </main>
+  )
 }
