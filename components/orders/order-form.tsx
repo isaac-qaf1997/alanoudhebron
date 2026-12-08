@@ -1,5 +1,6 @@
 'use client'
 
+import { cloudinaryImageUrl } from '@/lib/images'
 import { ArrowLeftRight, Plus, Trash2 } from 'lucide-react'
 import { useId, useState, useTransition } from 'react'
 import { createOrder } from '@/app/actions'
@@ -493,7 +494,7 @@ function ProductImagePreview({ src, label }: { src: string; label: string }) {
     <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-muted/20 p-2">
       {/* Cloudinary-hosted product image. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={label} className="size-14 rounded-md object-cover" />
+      <img src={cloudinaryImageUrl(src, 160) ?? src} alt={label} loading="lazy" decoding="async" className="size-14 rounded-md object-cover" />
       <span className="text-xs text-muted-foreground">صورة المنتج المختار</span>
     </div>
   )
