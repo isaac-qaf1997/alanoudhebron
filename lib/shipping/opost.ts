@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { INACTIVE_STATUSES } from '@/lib/constants'
 import { couriers, orderExchanges, orderItems, orders } from '@/lib/db/schema'
+import { buildPackageContents, courierDescription } from '@/lib/shipping/package-contents'
 
 const BASE = 'https://o.opost.ps'
 const BUSINESS_ID = process.env.OPOST_BUSINESS_ID || '586'
@@ -130,8 +131,8 @@ export async function dispatchOpostShipment(orderId: number) {
     if (!order.area) throw new Error('الطلب لا يحتوي على المنطقة/الحي بشكل منفصل؛ أضيفيها قبل إرسال الشحنة.')
     const location = await resolveLocation(order.city, order.area, token)
     const [items, exchangeItems] = await Promise.all([
-      db.select({ quantity: orderItems.quantity }).from(orderItems).where(eq(orderItems.orderId, orderId)),
-      db.select({ quantity: orderExchanges.newQty }).from(orderExchanges).where(eq(orderExchanges.orderId, orderId)),
+      db.select({ name: orderItems.modelName, color: orderItems.color, size: orderItems.size, quantity: orderItems.quantity }).from(orderItems).where(eq(orderItems.orderId, orderId)),
+      db.select({ name: orderExchanges.newName, color: orderExchanges.newColor, size: orderExchanges.newSize, quantity: orderExchanges.newQty }).from(orderExchanges).where(eq(orderExchanges.orderId, orderId)),
     ])
     const quantity = [...items, ...exchangeItems].reduce((sum, item) => sum + item.quantity, 0)
     if (quantity <= 0) throw new Error('Order has no shippable items')
@@ -147,7 +148,8 @@ export async function dispatchOpostShipment(orderId: number) {
     form.set('consignee[address]', order.address || order.area)
     form.set('shipment_types[0][id]', SHIPMENT_TYPE_ID)
     form.set('quantity', String(quantity))
-    form.set('items_description', 'ملابس')
+    // Opost shows this as the package contents; the delivery note rides along after it.
+    form.set('items_description', courierDescription(buildPackageContents(items, exchangeItems), order.notes))
     form.set('is_cod', codAmount > 0 ? '1' : '0')
     form.set('width', process.env.OPOST_DEFAULT_WIDTH || '10')
     form.set('height', process.env.OPOST_DEFAULT_HEIGHT || '10')

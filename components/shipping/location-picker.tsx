@@ -1,0 +1,126 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Building2, ChevronDown, MapPin, Search, X } from 'lucide-react'
+
+export type PickerOption = { id: string; name: string }
+
+const normalize = (value: string) => value.normalize('NFKC').toLowerCase()
+  .replace(/[ً-ٰٟ]/g, '')
+  .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+  .replace(/\s+/g, ' ').trim()
+
+type Props = {
+  /** Sheet title, e.g. "اختيار المدينة". */
+  title: string
+  placeholder: string
+  value: string
+  options: PickerOption[]
+  onSelect: (option: PickerOption) => void
+  onManual: () => void
+  manualLabel: string
+  icon?: 'city' | 'area'
+  disabled?: boolean
+  required?: boolean
+}
+
+/**
+ * A select that opens a bottom sheet with a search box, like the courier's own app.
+ * Keeps a hidden required input so the surrounding form still validates.
+ */
+export function LocationPicker({ title, placeholder, value, options, onSelect, onManual, manualLabel, icon = 'city', disabled, required }: Props) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [mounted, setMounted] = useState(false)
+  const listRef = useRef<HTMLUListElement>(null)
+
+  useEffect(() => setMounted(true), [])
+
+  useEffect(() => {
+    if (!open) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', onKey) }
+  }, [open])
+
+  const visible = useMemo(() => {
+    const words = normalize(query).split(' ').filter(Boolean)
+    if (!words.length) return options
+    return options.filter((option) => {
+      const name = normalize(option.name)
+      return words.every((word) => name.includes(word))
+    })
+  }, [options, query])
+
+  function close() {
+    setOpen(false)
+    setQuery('')
+  }
+
+  const Icon = icon === 'city' ? Building2 : MapPin
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+        className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-start text-[#f5e5ca] disabled:opacity-60"
+      >
+        <span className={value ? '' : 'text-[#9c8a70]'}>{value || placeholder}</span>
+        <ChevronDown className="size-4 shrink-0 text-[#bca681]" />
+      </button>
+      {/* Keeps native "required" validation working for the visible button. */}
+      <input tabIndex={-1} aria-hidden="true" required={required} value={value} onChange={() => undefined} className="pointer-events-none absolute h-0 w-0 opacity-0" />
+      {open && mounted ? createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 sm:items-center" onClick={close} dir="rtl">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            onClick={(event) => event.stopPropagation()}
+            className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white text-[#24170d] shadow-2xl sm:rounded-3xl"
+          >
+            <div className="flex items-center justify-between px-5 pb-3 pt-5">
+              <h2 className="text-lg font-bold">{title}</h2>
+              <button type="button" onClick={close} aria-label="إغلاق" className="rounded-full p-1 text-[#6b5a45]"><X className="size-5" /></button>
+            </div>
+            <label className="relative mx-4 mb-2 block">
+              <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[#9c8a70]" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => { setQuery(event.target.value); listRef.current?.scrollTo({ top: 0 }) }}
+                placeholder="بحث"
+                aria-label={`بحث في ${title}`}
+                className="h-12 w-full rounded-2xl border border-[#d9cbb5] bg-[#faf7f2] ps-9 pe-3 text-base text-[#24170d] outline-none focus:border-[#8f6a39]"
+              />
+            </label>
+            <ul ref={listRef} className="flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+              {visible.map((option) => (
+                <li key={option.id}>
+                  <button
+                    type="button"
+                    onClick={() => { onSelect(option); close() }}
+                    className={`flex w-full items-center gap-3 border-b border-[#eee5d8] px-5 py-3 text-start text-base ${option.name === value ? 'bg-[#f6efe3] font-semibold' : ''}`}
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#3a2a1a] text-[#f0d6a8]"><Icon className="size-5" /></span>
+                    {option.name}
+                  </button>
+                </li>
+              ))}
+              {!visible.length ? <li className="px-5 py-6 text-center text-sm text-[#7d6c57]">ما في نتيجة لـ "{query}"</li> : null}
+              <li>
+                <button type="button" onClick={() => { onManual(); close() }} className="w-full px-5 py-4 text-start text-sm text-[#8f6a39] underline underline-offset-4">{manualLabel}</button>
+              </li>
+            </ul>
+          </div>
+        </div>,
+        document.body,
+      ) : null}
+    </>
+  )
+}
