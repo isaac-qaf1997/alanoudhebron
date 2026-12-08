@@ -3,10 +3,12 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { headers } from 'next/headers'
+import { after } from 'next/server'
 import { db } from '@/lib/db'
 import { coupons, couriers, modelColors, modelSizes, models, orderItems, orders } from '@/lib/db/schema'
 import { cleanSizeOptions, isSizeOption } from '@/lib/size-options'
 import { CITY_REGIONS, REGIONS, courierFeeFor, isRegion } from '@/lib/constants'
+import { notifyNewOrder } from '@/lib/push'
 
 export type StoreOrderResult = { ok: true; orderId: number } | { ok: false; error: string }
 
@@ -119,6 +121,7 @@ export async function submitStoreOrder(input: {
     if (totalQuantity > 50) return { ok: false, error: 'الحد الأقصى للطلب 50 قطعة.' }
 
     let shouldDispatchToOpost = false
+    let orderTotal = 0
     const orderId = await db.transaction(async (tx) => {
       const modelIds = [...new Set(items.map((item) => item.modelId))]
       // A transaction is backed by one PostgreSQL client; sequential reads avoid
@@ -180,6 +183,7 @@ export async function submitStoreOrder(input: {
         : undefined
       shouldDispatchToOpost = Boolean(autoCourier)
       const total = itemsTotal + shippingFee - discount
+      orderTotal = total
       const [order] = await tx.insert(orders).values({
         customerName, phone, region, city, area, address,
         courierId: autoCourier?.id ?? null,
@@ -194,6 +198,8 @@ export async function submitStoreOrder(input: {
       await tx.insert(orderItems).values(orderLines.map(({ colorId, sizeId, stockTracked, ...line }) => ({ ...line, orderId: order.id })))
       return order.id
     })
+    // Phone notification to the team; runs after the customer's response is sent.
+    after(() => notifyNewOrder({ id: orderId, customerName, city, total: orderTotal, quantity: totalQuantity }))
     if (shouldDispatchToOpost) {
       try {
         const { dispatchShipment } = await import('@/lib/shipping/dispatch')
