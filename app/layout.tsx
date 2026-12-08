@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Amiri, IBM_Plex_Sans_Arabic } from 'next/font/google'
 import './globals.css'
+import { SITE_URL } from '@/lib/constants'
 export const dynamic = 'force-dynamic'
 // Keep server-side work close to the Neon database in Frankfurt.
 export const preferredRegion = 'fra1'
@@ -21,13 +22,13 @@ const brandImage =
   'https://res.cloudinary.com/genxurzp/image/upload/v1794181046/alanoud/inventory/image_ee910985-ebde-4d84-b448-11a4b3d04e76.webp'
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://alanoudhebron.ps'),
+  metadataBase: new URL(SITE_URL),
   title: 'العنود للزي الشرعي | الخليل',
   description: 'متجر العنود للزي الشرعي والأثواب الفلسطينية – أناقتكِ من تراثنا وجمالكِ في تفاصيلنا',
   openGraph: {
     title: 'العنود للزي الشرعي | الخليل',
     description: 'تسوّقي الأثواب الفلسطينية والعبايات من متجر العنود',
-    url: 'https://alanoudhebron.ps',
+    url: SITE_URL,
     siteName: 'العنود للزي الشرعي',
     locale: 'ar_PS',
     type: 'website',
