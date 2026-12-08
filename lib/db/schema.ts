@@ -30,6 +30,8 @@ export const models = pgTable('models', {
   category: text('category').notNull().default('تشكيلات أخرى'),
   sku: text('sku'),
   price: money('price').notNull().default(0),
+  // Optional price before discount, shown crossed out when it is above price.
+  compareAtPrice: money('compare_at_price'),
   cost: money('cost').notNull().default(0),
   imageUrl: text('image_url'),
   galleryUrls: jsonb('gallery_urls').$type<string[]>().notNull().default([]),

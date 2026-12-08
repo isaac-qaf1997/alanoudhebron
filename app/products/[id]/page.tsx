@@ -55,7 +55,15 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           <div className="min-w-0 lg:sticky lg:top-32 lg:self-start">
             <p className="text-[11px] font-semibold tracking-[.28em] text-gold">{label}</p>
             <h1 className="mt-3 font-display text-4xl leading-tight text-ivory sm:text-5xl">{product.name}</h1>
-            <p className="mt-4 text-2xl font-bold text-gold-light">{product.price.toFixed(2)} ₪</p>
+            <div className="mt-4 flex flex-wrap items-baseline gap-3">
+              <p className="text-2xl font-bold text-gold-light">{product.price.toFixed(2)} ₪</p>
+              {product.compareAtPrice && product.compareAtPrice > product.price ? (
+                <>
+                  <p className="text-lg text-sand line-through decoration-red-400/80">{product.compareAtPrice.toFixed(2)} ₪</p>
+                  <span className="rounded-full bg-red-600/90 px-2.5 py-1 text-xs font-bold text-white">خصم {Math.round((1 - product.price / product.compareAtPrice) * 100)}%</span>
+                </>
+              ) : null}
+            </div>
             <p className="mt-2 text-xs text-sand">السعر لا يشمل رسوم التوصيل.</p>
             {product.description ? <p className="mt-5 whitespace-pre-line text-sm leading-8 text-ivory/85">{product.description}</p> : null}
             <div className="my-7 h-px bg-gradient-to-l from-transparent via-gold/40 to-transparent" />

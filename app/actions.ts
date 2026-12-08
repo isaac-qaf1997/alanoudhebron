@@ -61,6 +61,14 @@ function amount(value: unknown) {
   return Math.round(n * 100) / 100
 }
 
+/** Price before discount: empty or not above the selling price means no discount. */
+function compareAtPrice(value: unknown, price: number) {
+  if (value === null || value === undefined || value === '' || Number(value) === 0) return null
+  const n = amount(value)
+  if (n <= price) throw new UserError('السعر قبل الخصم لازم يكون أعلى من سعر البيع')
+  return n
+}
+
 function qty(value: unknown, allowZero = false) {
   const n = Number(value)
   if (!Number.isInteger(n) || n < (allowZero ? 0 : 1) || n > MAX_QTY * 20) {
@@ -157,6 +165,7 @@ export async function createModel(input: {
   cost: number
   imageUrl?: string | null
   galleryUrls?: string[]
+  compareAtPrice?: number | string | null
   description?: string
   sizeOptions?: string
   colors: { color: string; stock?: number | null; imageUrl?: string | null; galleryUrls?: string[]; sizes?: { size: string; stock?: number | null }[] }[]
@@ -185,6 +194,7 @@ export async function createModel(input: {
     await db.transaction(async (tx) => {
       const [model] = await tx.insert(models).values({
         name, category, sku: text(input.sku, 60) || null, price: amount(input.price), cost: amount(input.cost),
+        compareAtPrice: compareAtPrice(input.compareAtPrice, amount(input.price)),
         imageUrl: imageUrl(input.imageUrl), galleryUrls: imageUrls(input.galleryUrls), description, sizeOptions, isPublished: false,
       }).returning({ id: models.id })
       for (const color of colors) {
@@ -285,7 +295,7 @@ export async function publishAllDrafts() {
 
 export async function updateModel(
   modelId: number,
-  input: { name: string; category?: string; sku?: string; price: number; cost: number; imageUrl?: string | null; description?: string; sizeOptions?: string },
+  input: { name: string; category?: string; sku?: string; price: number; cost: number; compareAtPrice?: number | string | null; imageUrl?: string | null; description?: string; sizeOptions?: string },
 ) {
   return run(async () => {
     const name = text(input.name)
@@ -294,6 +304,7 @@ export async function updateModel(
     const extra = {
       ...(input.description === undefined ? {} : { description: productDescription(input.description) }),
       ...(input.sizeOptions === undefined ? {} : { sizeOptions: sizeOptionsFrom(input.sizeOptions) }),
+      ...(input.compareAtPrice === undefined ? {} : { compareAtPrice: compareAtPrice(input.compareAtPrice, amount(input.price)) }),
     }
     await db
       .update(models)

@@ -53,7 +53,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
       <section id="products" className="mx-auto max-w-7xl scroll-mt-28 px-5 pt-16 sm:px-6 sm:pt-20">
         <SectionHeading eyebrow="وصل حديثاً" title="أحدث القطع" subtitle="اختاري القطعة، ثم اللون والمقاس، واطلبيها من المتجر أو عبر واتساب." />
-        <ProductGrid key={category} products={available.map(({ id, name, category, price, imageUrl, variants }) => ({ id, name, category, price, imageUrl, variants: variants.map((variant) => ({ color: variant.color })) }))} initialCategory={category} />
+        <ProductGrid key={category} products={available.map(({ id, name, category, price, compareAtPrice, imageUrl, variants }) => ({ id, name, category, price, compareAtPrice, imageUrl, variants: variants.map((variant) => ({ color: variant.color })) }))} initialCategory={category} />
       </section>
 
       <section className="mx-auto mt-20 max-w-7xl px-5 sm:px-6">

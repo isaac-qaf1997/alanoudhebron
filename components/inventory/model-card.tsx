@@ -30,7 +30,7 @@ export function ModelCard({ model }: { model: ModelWithColors }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const [info, setInfo] = useState({ name: model.name, category: model.category || 'تشكيلات أخرى', sku: model.sku ?? '', price: model.price, cost: model.cost, description: model.description ?? '', sizeOptions: formatSizeOptions(model.sizeOptions) })
+  const [info, setInfo] = useState({ name: model.name, category: model.category || 'تشكيلات أخرى', sku: model.sku ?? '', price: model.price, compareAtPrice: model.compareAtPrice == null ? '' : String(model.compareAtPrice), cost: model.cost, description: model.description ?? '', sizeOptions: formatSizeOptions(model.sizeOptions) })
   const [modelImageFile, setModelImageFile] = useState<File | null>(null)
   const [modelGalleryFiles, setModelGalleryFiles] = useState<File[]>([])
   const [newColor, setNewColor] = useState({ color: '', stock: null as number | null, file: null as File | null })
@@ -80,6 +80,9 @@ export function ModelCard({ model }: { model: ModelWithColors }) {
             <Input aria-label="سعر البيع" type="number" min={0} step="0.5" value={info.price} onChange={(e) => setInfo((i) => ({ ...i, price: Number(e.target.value) }))} />
             <Input aria-label="التكلفة" type="number" min={0} step="0.5" value={info.cost} onChange={(e) => setInfo((i) => ({ ...i, cost: Number(e.target.value) }))} />
           </div>
+          <label className="flex flex-col gap-1 text-xs font-medium">السعر قبل الخصم (اختياري)
+            <Input aria-label="السعر قبل الخصم" type="number" min={0} step="0.5" placeholder="فاضي = بدون خصم" value={info.compareAtPrice} onChange={(e) => setInfo((i) => ({ ...i, compareAtPrice: e.target.value }))} />
+          </label>
           <label className="flex flex-col gap-1 text-xs font-medium">وصف المنتج
             <Textarea aria-label="وصف المنتج" rows={4} maxLength={2000} value={info.description} onChange={(e) => setInfo((i) => ({ ...i, description: e.target.value }))} />
           </label>
@@ -113,7 +116,7 @@ export function ModelCard({ model }: { model: ModelWithColors }) {
               <p className="text-xs text-muted-foreground">{model.isPublished ? 'منشور في المتجر' : 'مسودة — غير ظاهر للزبائن'}</p>
               <p className="text-xs text-muted-foreground">
                 {model.sku ? `${model.sku} · ` : ''}
-                سعر {formatMoney(model.price)} · تكلفة {formatMoney(model.cost)}
+                سعر {formatMoney(model.price)}{model.compareAtPrice ? ` (بدل ${formatMoney(model.compareAtPrice)})` : ''} · تكلفة {formatMoney(model.cost)}
               </p>
               {model.sizeOptions.length ? <p className="text-xs text-muted-foreground">المقاسات: {formatSizeOptions(model.sizeOptions)}</p> : null}
               {model.description ? <p className="line-clamp-2 text-xs text-muted-foreground">{model.description}</p> : null}

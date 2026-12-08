@@ -21,7 +21,7 @@ const newColor = (): DraftColor => ({ key: ++colorKey, color: '', stock: 1, size
 export function ModelForm() {
   const uid = useId()
   const [pending, startTransition] = useTransition()
-  const [form, setForm] = useState({ name: '', category: 'تشكيلات أخرى', sku: '', price: '', cost: '', description: '', sizeOptions: '' })
+  const [form, setForm] = useState({ name: '', category: 'تشكيلات أخرى', sku: '', price: '', compareAtPrice: '', cost: '', description: '', sizeOptions: '' })
   const [modelImage, setModelImage] = useState<File | null>(null)
   const [modelGalleryFiles, setModelGalleryFiles] = useState<File[]>([])
   const [colors, setColors] = useState<DraftColor[]>(() => [newColor()])
@@ -56,12 +56,12 @@ export function ModelForm() {
           }))),
         ])
         const result = await createModel({
-          name: form.name, category: form.category, sku: form.sku, price: Number(form.price || 0), cost: Number(form.cost || 0),
+          name: form.name, category: form.category, sku: form.sku, price: Number(form.price || 0), cost: Number(form.cost || 0), compareAtPrice: form.compareAtPrice,
           imageUrl: modelImageUrl, galleryUrls: await Promise.all(modelGalleryFiles.map(uploadInventoryImage)), colors: preparedColors,
           description: form.description, sizeOptions: form.sizeOptions,
         })
         if (result.ok) {
-          setForm({ name: '', category: 'تشكيلات أخرى', sku: '', price: '', cost: '', description: '', sizeOptions: '' })
+          setForm({ name: '', category: 'تشكيلات أخرى', sku: '', price: '', compareAtPrice: '', cost: '', description: '', sizeOptions: '' })
           setModelImage(null)
           setModelGalleryFiles([])
           setColors([newColor()])
@@ -95,6 +95,9 @@ export function ModelForm() {
             <Input id={`${uid}-cost`} type="number" min={0} step="0.5" value={form.cost} onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))} />
           </Field>
         </div>
+        <Field label="السعر قبل الخصم ₪ (اختياري)" htmlFor={`${uid}-compare`} hint="إذا عبّيتيه بيظهر للزبونة مشطوب جنب سعر البيع مع علامة خصم. اتركيه فاضي إذا ما في خصم.">
+          <Input id={`${uid}-compare`} type="number" min={0} step="0.5" value={form.compareAtPrice} onChange={(e) => setForm((f) => ({ ...f, compareAtPrice: e.target.value }))} />
+        </Field>
         <Field label="وصف المنتج (اختياري)" htmlFor={`${uid}-description`} hint="يظهر للزبونة في صفحة المنتج: القماش، التطريز، الطول، نصيحة للمقاس…">
           <Textarea id={`${uid}-description`} rows={4} maxLength={2000} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
         </Field>
