@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { LocationPicker } from '@/components/shipping/location-picker'
 
 type LocationOption = { id: string; name: string }
 // Reuse carrier locations while the shopper navigates between checkout/admin forms.
@@ -124,31 +125,37 @@ export function OpostLocationFields({ city, area, onCityChange, onAreaChange, ci
         {manualCity || failed ? (
           <input required maxLength={80} value={city} onChange={e => { onCityChange(e.target.value); onAreaChange('') }} className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-[#f5e5ca]" placeholder="اكتبي المدينة"/>
         ) : (
-          <select required value={selectedCityId} onChange={e => chooseCity(e.target.value)} className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-[#f5e5ca]" disabled={loadingCities}>
-            <option value="">{loadingCities ? 'جارٍ تحميل المدن…' : 'اختاري المدينة'}</option>
-            {cities.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            <option value="__manual__">المدينة غير موجودة — إدخال يدوي</option>
-          </select>
+          <LocationPicker
+            title="اختيار المدينة"
+            placeholder={loadingCities ? 'جارٍ تحميل المدن…' : 'اختاري المدينة'}
+            value={cities.find(item => item.id === selectedCityId)?.name ?? ''}
+            options={cities}
+            onSelect={option => chooseCity(option.id)}
+            onManual={() => chooseCity('__manual__')}
+            manualLabel="المدينة غير موجودة — إدخال يدوي"
+            icon="city"
+            disabled={loadingCities}
+            required
+          />
         )}
       </label>
       <label className="block text-sm">
-        المنطقة / الحي
+        المنطقة
         {manualArea || manualCity || failed ? (
           <input required maxLength={100} value={area} onChange={e => onAreaChange(e.target.value)} className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-[#f5e5ca]" placeholder="اكتبي المنطقة أو الحي"/>
         ) : (
-          <select required value={manualArea ? '__manual__' : area} onChange={e => {
-            if (e.target.value === '__manual__') {
-              setManualArea(true)
-              onAreaChange('')
-            } else {
-              setManualArea(false)
-              onAreaChange(e.target.value)
-            }
-          }} className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-[#f5e5ca]" disabled={!selectedCityId || loadingAreas}>
-            <option value="">{loadingAreas ? 'جارٍ تحميل الأحياء…' : selectedCityId ? 'اختاري المنطقة / الحي' : 'اختاري المدينة أولاً'}</option>
-            {areas.map(item => <option key={item.id} value={item.name}>{item.name}</option>)}
-            <option value="__manual__">المنطقة غير موجودة — إدخال يدوي</option>
-          </select>
+          <LocationPicker
+            title="اختيار المنطقة"
+            placeholder={loadingAreas ? 'جارٍ تحميل المناطق…' : selectedCityId ? 'اختاري المنطقة' : 'اختاري المدينة أولاً'}
+            value={area}
+            options={areas}
+            onSelect={option => { setManualArea(false); onAreaChange(option.name) }}
+            onManual={() => { setManualArea(true); onAreaChange('') }}
+            manualLabel="المنطقة غير موجودة — إدخال يدوي"
+            icon="area"
+            disabled={!selectedCityId || loadingAreas}
+            required
+          />
         )}
         {manualArea && !manualCity && !failed ? (
           <button type="button" onClick={() => { setManualArea(false); onAreaChange('') }} className="mt-1 text-xs text-[#e2bc7e] underline">اختيار حي من قائمة شركة التوصيل</button>

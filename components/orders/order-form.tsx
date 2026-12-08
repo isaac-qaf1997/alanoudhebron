@@ -64,7 +64,10 @@ function colorStockLabel(c: { stock: number | null; sizes: { stock: number | nul
 export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 'cost'>[]; couriers: { id: number; name: string }[] }) {
   const uid = useId()
   const [pending, startTransition] = useTransition()
-  const [customer, setCustomer] = useState(emptyCustomer)
+  // Optimus (Opost) is the store's usual courier, so new orders start with it selected.
+  const defaultCourierId = String((couriers.find((c) => /optimus|opost|ابتموس|اوبتموس/i.test(c.name)) ?? (couriers.length === 1 ? couriers[0] : undefined))?.id ?? '')
+  const freshCustomer = () => ({ ...emptyCustomer, courierId: defaultCourierId })
+  const [customer, setCustomer] = useState(freshCustomer)
   const [items, setItems] = useState<ItemLine[]>(() => [newItem()])
   const [exchanges, setExchanges] = useState<ExchangeLine[]>([])
   const [discount, setDiscount] = useState(0)
@@ -133,7 +136,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
         })),
       })
       if (result.ok) {
-        setCustomer(emptyCustomer)
+        setCustomer(freshCustomer())
         setItems([newItem()])
         setExchanges([])
         setDiscount(0)
@@ -152,6 +155,83 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
         </p>
       ) : null}
       <form onSubmit={submit} className="flex flex-col gap-5">
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-semibold text-primary">بيانات المستلم</legend>
+          <Field label="اسم المستلم" htmlFor={`${uid}-name`}>
+            <Input
+              id={`${uid}-name`}
+              value={customer.customerName}
+              onChange={(e) => set('customerName', e.target.value)}
+              required
+              autoComplete="off"
+            />
+          </Field>
+          <Field label="رقم الهاتف" htmlFor={`${uid}-phone`}>
+            <Input
+              id={`${uid}-phone`}
+              type="tel"
+              inputMode="tel"
+              dir="ltr"
+              className="text-end"
+              value={customer.phone}
+              onChange={(e) => set('phone', e.target.value)}
+              required
+            />
+          </Field>
+          <OpostLocationFields
+            city={customer.city}
+            area={customer.area}
+            onCityChange={onCityChange}
+            onAreaChange={(value) => set('area', value)}
+          />
+          <Field label="منطقة التوصيل" htmlFor={`${uid}-region`}>
+            <Select
+              id={`${uid}-region`}
+              value={customer.region}
+              onChange={(e) => set('region', e.target.value as RegionKey)}
+              required
+            >
+              <option value="">اختاري المنطقة</option>
+              {REGION_KEYS.map((r) => (
+                <option key={r} value={r}>
+                  {REGIONS[r].label} ({REGIONS[r].fee} ₪)
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="عنوان تفصيلي" htmlFor={`${uid}-address`}>
+            <Input id={`${uid}-address`} value={customer.address} onChange={(e) => set('address', e.target.value)} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="شركة التوصيل" htmlFor={`${uid}-courier`}>
+              <Select
+                id={`${uid}-courier`}
+                value={customer.courierId}
+                onChange={(e) => set('courierId', e.target.value)}
+              >
+                <option value="">لاحقاً</option>
+                {couriers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="رقم التتبع" htmlFor={`${uid}-tracking`}>
+              <Input
+                id={`${uid}-tracking`}
+                dir="ltr"
+                className="text-end"
+                value={customer.trackingNumber}
+                onChange={(e) => set('trackingNumber', e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field label="ملاحظات" htmlFor={`${uid}-notes`}>
+            <Textarea id={`${uid}-notes`} rows={2} value={customer.notes} onChange={(e) => set('notes', e.target.value)} />
+          </Field>
+        </fieldset>
+
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-2 text-sm font-semibold text-primary">المنتجات</legend>
           {items.map((item, index) => {
@@ -348,83 +428,6 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
           })}
         </fieldset>
 
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 text-sm font-semibold text-primary">بيانات العميلة والتوصيل</legend>
-          <Field label="اسم العميلة" htmlFor={`${uid}-name`}>
-            <Input
-              id={`${uid}-name`}
-              value={customer.customerName}
-              onChange={(e) => set('customerName', e.target.value)}
-              required
-              autoComplete="off"
-            />
-          </Field>
-          <Field label="رقم الهاتف" htmlFor={`${uid}-phone`}>
-            <Input
-              id={`${uid}-phone`}
-              type="tel"
-              inputMode="tel"
-              dir="ltr"
-              className="text-end"
-              value={customer.phone}
-              onChange={(e) => set('phone', e.target.value)}
-              required
-            />
-          </Field>
-          <OpostLocationFields
-            city={customer.city}
-            area={customer.area}
-            onCityChange={onCityChange}
-            onAreaChange={(value) => set('area', value)}
-          />
-          <Field label="منطقة التوصيل" htmlFor={`${uid}-region`}>
-            <Select
-              id={`${uid}-region`}
-              value={customer.region}
-              onChange={(e) => set('region', e.target.value as RegionKey)}
-              required
-            >
-              <option value="">اختاري المنطقة</option>
-              {REGION_KEYS.map((r) => (
-                <option key={r} value={r}>
-                  {REGIONS[r].label} ({REGIONS[r].fee} ₪)
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="العنوان التفصيلي" htmlFor={`${uid}-address`}>
-            <Input id={`${uid}-address`} value={customer.address} onChange={(e) => set('address', e.target.value)} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="شركة التوصيل" htmlFor={`${uid}-courier`}>
-              <Select
-                id={`${uid}-courier`}
-                value={customer.courierId}
-                onChange={(e) => set('courierId', e.target.value)}
-              >
-                <option value="">لاحقاً</option>
-                {couriers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="رقم التتبع" htmlFor={`${uid}-tracking`}>
-              <Input
-                id={`${uid}-tracking`}
-                dir="ltr"
-                className="text-end"
-                value={customer.trackingNumber}
-                onChange={(e) => set('trackingNumber', e.target.value)}
-              />
-            </Field>
-          </div>
-          <Field label="ملاحظات" htmlFor={`${uid}-notes`}>
-            <Textarea id={`${uid}-notes`} rows={2} value={customer.notes} onChange={(e) => set('notes', e.target.value)} />
-          </Field>
-        </fieldset>
-
         <Field label="خصم على الطلب (شيكل)" htmlFor={`${uid}-discount`}>
           <Input
             id={`${uid}-discount`}
@@ -462,7 +465,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
             </div>
           ) : null}
           <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
-            <dt>الإجمالي</dt>
+            <dt>مبلغ التحصيل شامل التوصيل</dt>
             <dd className="tabular-nums text-primary">{formatMoney(total)}</dd>
           </div>
         </dl>
