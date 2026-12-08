@@ -200,14 +200,18 @@ export async function submitStoreOrder(input: {
     })
     // Phone notification to the team; runs after the customer's response is sent.
     after(() => notifyNewOrder({ id: orderId, customerName, city, total: orderTotal, quantity: totalQuantity }))
+    // Sending the parcel to Opost takes several seconds (it looks up the city and area first),
+    // so it runs after the customer already sees her confirmation.
     if (shouldDispatchToOpost) {
-      try {
-        const { dispatchShipment } = await import('@/lib/shipping/dispatch')
-        await dispatchShipment(orderId)
-      } catch (dispatchError) {
-        // The order is already committed; carrier downtime must not turn a valid checkout into a failed order.
-        console.error(`[store] Opost dispatch failed for order ${orderId}`, dispatchError)
-      }
+      after(async () => {
+        try {
+          const { dispatchShipment } = await import('@/lib/shipping/dispatch')
+          await dispatchShipment(orderId)
+        } catch (dispatchError) {
+          // The order is already committed; carrier downtime must not turn a valid checkout into a failed order.
+          console.error(`[store] Opost dispatch failed for order ${orderId}`, dispatchError)
+        }
+      })
     }
     return { ok: true, orderId }
   } catch (error) {
