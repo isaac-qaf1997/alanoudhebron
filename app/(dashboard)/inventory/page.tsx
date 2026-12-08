@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { ModelCard } from '@/components/inventory/model-card'
+import { InventoryList } from '@/components/inventory/inventory-list'
 import { ModelForm } from '@/components/inventory/model-form'
 import { PublishAllDraftsButton } from '@/components/inventory/publish-all-drafts'
 import { EmptyState, Panel } from '@/components/ui/panel'
@@ -15,18 +15,19 @@ export default async function InventoryPage() {
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
-      <ModelForm />
+      {/* Closed by default on phones so the model list is reachable straight away. */}
+      <details className="group rounded-2xl border border-border bg-card lg:open:bg-transparent">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <span>+ إضافة موديل جديد</span>
+          <span className="text-xs font-normal text-muted-foreground group-open:hidden">اضغطي للفتح</span>
+        </summary>
+        <div className="p-2 pt-0"><ModelForm /></div>
+      </details>
       <Panel title="الموديلات" description={`${models.length} موديل · ${pieces} قطعة متوفرة`}><div className="mb-4 flex justify-end"><PublishAllDraftsButton /></div>
         {models.length === 0 ? (
           <EmptyState>لا توجد موديلات بعد. أضيفي أول موديل مع ألوانه وكمياته.</EmptyState>
         ) : (
-          <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            {models.map((model) => (
-              <li key={model.id}>
-                <ModelCard model={model} />
-              </li>
-            ))}
-          </ul>
+          <InventoryList models={models} />
         )}
       </Panel>
     </div>
