@@ -1,7 +1,9 @@
+import { cache } from 'react'
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Banknote, RefreshCw, Truck } from 'lucide-react'
-import { getStoreProducts } from '@/lib/queries'
+import { getStoreProducts, isVariantInStock } from '@/lib/queries'
 import { cloudinaryImageUrl } from '@/lib/images'
 import { categoryLabel } from '@/lib/categories'
 import AddToCart from '@/components/store/add-to-cart'
@@ -16,15 +18,41 @@ const details = [
   { icon: RefreshCw, title: 'التبديل والإرجاع', text: 'يُقدَّم طلب التبديل أو الإرجاع خلال 24 ساعة من الاستلام عبر واتساب، حسب سياسة المتجر.' },
 ]
 
+// Shared by generateMetadata and the page so one request runs the query once.
+const getProduct = cache(async (id: string) => {
+  const productId = Number(id)
+  if (!Number.isInteger(productId) || productId <= 0) return null
+  const [product] = await getStoreProducts(productId)
+  return product ?? null
+})
+
+function summary(description: string | null, fallback: string) {
+  const firstLine = description?.split('\n').map((line) => line.trim()).find(Boolean)
+  return (firstLine || fallback).slice(0, 160)
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params
+  const product = await getProduct(id)
+  if (!product) return {}
+  const title = `${product.name} | العنود للزي الشرعي`
+  const description = summary(product.description, `${product.name} من متجر العنود للزي الشرعي في الخليل، بسعر ${product.price.toFixed(2)} ₪ مع الدفع عند الاستلام.`)
+  const image = cloudinaryImageUrl(product.imageUrl ?? product.colors.find((variant) => variant.imageUrl)?.imageUrl, 1200)
+  const url = `/products/${product.id}`
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, type: 'website', locale: 'ar_PS', siteName: 'العنود للزي الشرعي', images: image ? [{ url: image, alt: product.name }] : undefined },
+    twitter: { card: 'summary_large_image', title, description, images: image ? [image] : undefined },
+  }
+}
+
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const productId = Number(id)
-  if (!Number.isInteger(productId) || productId <= 0) notFound()
-  const [product] = await getStoreProducts(productId)
+  const product = await getProduct(id)
   if (!product) notFound()
-  const inStock = product.colors.filter((variant) => variant.sizes.length
-    ? variant.sizes.some((size) => size.stock === null || size.stock > 0)
-    : variant.stock === null || variant.stock > 0)
+  const inStock = product.colors.filter(isVariantInStock)
   if (!inStock.length) notFound()
   const images = [
     product.imageUrl,
@@ -36,9 +64,28 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     .filter((url, index, all): url is string => Boolean(url) && all.indexOf(url) === index)
   const whatsAppOrder = whatsAppLink(`مرحباً، بدي أطلب:\n${product.name}\nالسعر: ${product.price.toFixed(2)} ₪\nاللون والمقاس: \n${SITE_URL}/products/${product.id}`)
   const label = categoryLabel(product.category)
+  // Structured data so Google can show the product with its price and availability.
+  const productJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: summary(product.description, product.name),
+    image: images.slice(0, 6),
+    category: label,
+    brand: { '@type': 'Brand', name: 'العنود للزي الشرعي' },
+    offers: {
+      '@type': 'Offer',
+      url: `${SITE_URL}/products/${product.id}`,
+      priceCurrency: 'ILS',
+      price: product.price.toFixed(2),
+      availability: 'https://schema.org/InStock',
+      itemCondition: 'https://schema.org/NewCondition',
+    },
+  }
 
   return (
     <main dir="rtl" className="min-h-dvh bg-ink text-ivory">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, '\\u003c') }} />
       <StoreHeader active={label} />
       <div className="mx-auto max-w-7xl px-5 py-6 sm:px-6">
         <nav aria-label="مسار التصفح" className="text-xs text-sand">

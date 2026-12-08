@@ -264,3 +264,10 @@ export async function getDeliverySheet(date: string, courierId: number | null) {
 export async function getCoupons() {
   return db.select().from(coupons).orderBy(desc(coupons.createdAt))
 }
+
+/** Whether a product colour can still be ordered (any size in stock, or colour stock left). */
+export function isVariantInStock(variant: StoreProduct['colors'][number]): boolean {
+  return variant.sizes.length
+    ? variant.sizes.some((size) => size.stock === null || size.stock > 0)
+    : variant.stock === null || variant.stock > 0
+}
