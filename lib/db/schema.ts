@@ -246,3 +246,24 @@ export const storeOrderRateLimits = pgTable(
     requestCount: integer('request_count').notNull().default(1),
   },
 )
+
+
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull(),
+  endpoint: text('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  userAgent: text('user_agent'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+}, (table) => ({
+  endpointUnique: uniqueIndex('push_subscriptions_endpoint_uq').on(table.endpoint),
+  userIndex: index('push_subscriptions_user_idx').on(table.userId),
+}))
+
+export const appSecrets = pgTable('app_secrets', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})

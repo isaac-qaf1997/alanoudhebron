@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ClipboardList, Package, ArrowLeft } from 'lucide-react'
 import { getOrders } from '@/lib/queries'
+import { PushNotifications } from '@/components/app/push-notifications'
 
 export default async function StaffHomePage() {
   const orders = await getOrders()
@@ -17,6 +18,7 @@ export default async function StaffHomePage() {
           <Package className="size-12 text-[#d9b77d]" />
         </div>
       </section>
+      <PushNotifications tone="staff" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Link href="/staff/orders" className="flex min-h-28 items-center justify-between rounded-2xl border border-[#e8dfd2] bg-white p-5 shadow-sm transition hover:border-[#c6a574]">
           <div><Package className="mb-3 size-6 text-[#98703b]" /><h2 className="font-bold">إدارة الطلبات</h2><p className="mt-1 text-xs text-[#8a8175]">عرض الطلبات وتحديث حالتها</p></div><ArrowLeft className="size-5 text-[#a18c6d]" />
