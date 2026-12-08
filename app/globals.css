@@ -96,3 +96,9 @@
 .store-zoom { animation: store-zoom 9s ease-out both }
 @media (prefers-reduced-motion: reduce) { .store-rise, .store-zoom { animation: none } }
 .no-scrollbar { scrollbar-width: none } .no-scrollbar::-webkit-scrollbar { display: none }
+
+/* iPhone zooms into any field whose text is under 16px and stays zoomed.
+   Keeping fields at 16px on phones keeps the page still while typing. */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+}

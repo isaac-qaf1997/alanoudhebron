@@ -16,6 +16,8 @@ export function OrderCard({ order, isAdmin }: { order: OrderDisplay; isAdmin: bo
   const [error, setError] = useState<string | null>(null)
 
   function changeStatus(status: string) {
+    // Cancelling here does not cancel the parcel at the courier: remind before going ahead.
+    if (status === 'cancelled' && order.carrierShipmentId && !window.confirm('هذا الطلب مبعوث لشركة التوصيل (أوبتموس).\nإلغاؤه هون برجّع المخزون بس ما بلغي الطرد عندهم — لازم تلغيه من تطبيق أوبتموس كمان.\n\nمتابعة الإلغاء؟')) return
     setError(null)
     startTransition(async () => {
       const result = await updateOrderStatus(order.id, status)

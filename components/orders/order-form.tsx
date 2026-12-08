@@ -9,6 +9,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/field'
 import { Panel } from '@/components/ui/panel'
 import { CITY_REGIONS, REGIONS, REGION_KEYS, type RegionKey } from '@/lib/constants'
 import { OpostLocationFields } from '@/components/shipping/opost-location-fields'
+import { LocationPicker, type PickerOption } from '@/components/shipping/location-picker'
 import { formatMoney } from '@/lib/format'
 import { buildPackageContents } from '@/lib/shipping/package-contents'
 import type { ModelWithColors } from '@/lib/queries'
@@ -81,6 +82,26 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
     if (!model || !color || color.sizes.length || !model.sizeOptions.length) return color
     return { ...color, sizes: model.sizeOptions.map((size, index) => ({ id: -(index + 1), modelColorId: color.id, size, stock: color.stock })) }
   }
+  // Searchable model list with a thumbnail, price and pieces left, so a model is found by typing part of its name or colour.
+  const modelOptions: PickerOption[] = models.map((m) => {
+    const pieces = m.colors.reduce((sum, c) => sum + (c.sizes.length ? c.sizes.reduce((t, s) => t + (s.stock ?? 0), 0) : (c.stock ?? 0)), 0)
+    return {
+      id: String(m.id),
+      name: m.name,
+      hint: `${formatMoney(m.price)} · ${pieces} قطعة · ${m.colors.map((c) => c.color).join('، ')}`,
+      imageUrl: m.imageUrl ? cloudinaryImageUrl(m.imageUrl, 160) ?? m.imageUrl : undefined,
+    }
+  })
+  const modelPicker = (label: string, placeholder: string, value: string, onPick: (id: string) => void) => (
+    <LocationPicker
+      variant="dashboard"
+      title={label}
+      placeholder={placeholder}
+      value={modelById(value)?.name ?? ''}
+      options={modelOptions}
+      onSelect={(option) => onPick(option.id)}
+    />
+  )
   const priceOf = (id: string) => modelById(id)?.price ?? 0
 
   const itemsTotal = items.reduce((s, i) => s + priceOf(i.modelId) * i.quantity, 0)
@@ -258,18 +279,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                     </Button>
                   ) : null}
                 </div>
-                <Select
-                  aria-label="الموديل"
-                  value={item.modelId}
-                  onChange={(e) => updateItem(item.key, { modelId: e.target.value, color: '', size: '' })}
-                >
-                  <option value="">اختاري الموديل</option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} — {formatMoney(m.price)}
-                    </option>
-                  ))}
-                </Select>
+                {modelPicker('اختيار الموديل', 'اختاري الموديل — اضغطي للبحث', item.modelId, (id) => updateItem(item.key, { modelId: id, color: '', size: '' }))}
                 <div className="grid grid-cols-[1fr_96px] gap-2">
                   <Select
                     aria-label="اللون"
@@ -345,18 +355,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                   </Button>
                 </div>
                 <p className="text-xs font-medium text-muted-foreground">القطعة المُرجعة</p>
-                <Select
-                  aria-label="الموديل المُرجع"
-                  value={ex.returnedModelId}
-                  onChange={(e) => updateExchange(ex.key, { returnedModelId: e.target.value, returnedColor: '', returnedSize: '' })}
-                >
-                  <option value="">اختاري الموديل المُرجع</option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} — {formatMoney(m.price)}
-                    </option>
-                  ))}
-                </Select>
+                {modelPicker('الموديل المُرجع', 'اختاري الموديل المُرجع', ex.returnedModelId, (id) => updateExchange(ex.key, { returnedModelId: id, returnedColor: '', returnedSize: '' }))}
                 <div className="grid grid-cols-[1fr_96px] gap-2">
                   <Select
                     aria-label="لون القطعة المُرجعة"
@@ -382,18 +381,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                 {returnedColor?.sizes?.length ? <Select aria-label="مقاس القطعة المُرجعة" value={ex.returnedSize} onChange={(e) => updateExchange(ex.key, { returnedSize: e.target.value })}><option value="">المقاس المُرجع</option>{returnedColor.sizes.map(s => <option key={s.id} value={s.size}>{s.size}</option>)}</Select> : null}
                 {returnedImage ? <ProductImagePreview src={returnedImage} label={`${returned?.name ?? ''} — ${ex.returnedColor}`} /> : null}
                 <p className="text-xs font-medium text-muted-foreground">القطعة الجديدة</p>
-                <Select
-                  aria-label="الموديل الجديد"
-                  value={ex.newModelId}
-                  onChange={(e) => updateExchange(ex.key, { newModelId: e.target.value, newColor: '', newSize: '' })}
-                >
-                  <option value="">اختاري الموديل الجديد</option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} — {formatMoney(m.price)}
-                    </option>
-                  ))}
-                </Select>
+                {modelPicker('الموديل الجديد', 'اختاري الموديل الجديد', ex.newModelId, (id) => updateExchange(ex.key, { newModelId: id, newColor: '', newSize: '' }))}
                 <div className="grid grid-cols-[1fr_96px] gap-2">
                   <Select
                     aria-label="لون القطعة الجديدة"

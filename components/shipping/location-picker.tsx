@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Building2, ChevronDown, MapPin, Search, X } from 'lucide-react'
 
-export type PickerOption = { id: string; name: string }
+export type PickerOption = { id: string; name: string; hint?: string; imageUrl?: string }
 
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase()
   .replace(/[ً-ٰٟ]/g, '')
@@ -18,9 +18,11 @@ type Props = {
   value: string
   options: PickerOption[]
   onSelect: (option: PickerOption) => void
-  onManual: () => void
-  manualLabel: string
+  onManual?: () => void
+  manualLabel?: string
   icon?: 'city' | 'area'
+  /** Look for the trigger button: "courier" matches the checkout's light-on-dark style, "dashboard" the admin inputs. */
+  variant?: 'courier' | 'dashboard'
   disabled?: boolean
   required?: boolean
 }
@@ -29,7 +31,7 @@ type Props = {
  * A select that opens a bottom sheet with a search box, like the courier's own app.
  * Keeps a hidden required input so the surrounding form still validates.
  */
-export function LocationPicker({ title, placeholder, value, options, onSelect, onManual, manualLabel, icon = 'city', disabled, required }: Props) {
+export function LocationPicker({ title, placeholder, value, options, onSelect, onManual, manualLabel, icon = 'city', variant = 'courier', disabled, required }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [mounted, setMounted] = useState(false)
@@ -51,7 +53,8 @@ export function LocationPicker({ title, placeholder, value, options, onSelect, o
     if (!words.length) return options
     return options.filter((option) => {
       const name = normalize(option.name)
-      return words.every((word) => name.includes(word))
+      const hint = normalize(option.hint ?? '')
+      return words.every((word) => name.includes(word) || hint.includes(word))
     })
   }, [options, query])
 
@@ -68,9 +71,11 @@ export function LocationPicker({ title, placeholder, value, options, onSelect, o
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-start text-[#f5e5ca] disabled:opacity-60"
+        className={variant === 'dashboard'
+          ? 'flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-background/60 px-3 text-start text-base text-foreground disabled:opacity-50 sm:text-sm'
+          : 'mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-start text-[#f5e5ca] disabled:opacity-60'}
       >
-        <span className={value ? '' : 'text-[#9c8a70]'}>{value || placeholder}</span>
+        <span className={`truncate ${value ? '' : variant === 'dashboard' ? 'text-muted-foreground' : 'text-[#9c8a70]'}`}>{value || placeholder}</span>
         <ChevronDown className="size-4 shrink-0 text-[#bca681]" />
       </button>
       {/* Keeps native "required" validation working for the visible button. */}
@@ -92,6 +97,7 @@ export function LocationPicker({ title, placeholder, value, options, onSelect, o
               <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[#9c8a70]" />
               <input
                 type="search"
+                autoFocus
                 value={query}
                 onChange={(event) => { setQuery(event.target.value); listRef.current?.scrollTo({ top: 0 }) }}
                 placeholder="بحث"
@@ -107,15 +113,20 @@ export function LocationPicker({ title, placeholder, value, options, onSelect, o
                     onClick={() => { onSelect(option); close() }}
                     className={`flex w-full items-center gap-3 border-b border-[#eee5d8] px-5 py-3 text-start text-base ${option.name === value ? 'bg-[#f6efe3] font-semibold' : ''}`}
                   >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#3a2a1a] text-[#f0d6a8]"><Icon className="size-5" /></span>
-                    {option.name}
+                    {option.imageUrl
+                      ? <img src={option.imageUrl} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg object-cover" />
+                      : <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#3a2a1a] text-[#f0d6a8]"><Icon className="size-5" /></span>}
+                    <span className="flex min-w-0 flex-col">
+                      <span>{option.name}</span>
+                      {option.hint ? <span className="text-xs font-normal text-[#7d6c57]">{option.hint}</span> : null}
+                    </span>
                   </button>
                 </li>
               ))}
               {!visible.length ? <li className="px-5 py-6 text-center text-sm text-[#7d6c57]">ما في نتيجة لـ "{query}"</li> : null}
-              <li>
+              {onManual ? <li>
                 <button type="button" onClick={() => { onManual(); close() }} className="w-full px-5 py-4 text-start text-sm text-[#8f6a39] underline underline-offset-4">{manualLabel}</button>
-              </li>
+              </li> : null}
             </ul>
           </div>
         </div>,
