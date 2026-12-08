@@ -10,6 +10,7 @@ import { Panel } from '@/components/ui/panel'
 import { CITY_REGIONS, REGIONS, REGION_KEYS, type RegionKey } from '@/lib/constants'
 import { OpostLocationFields } from '@/components/shipping/opost-location-fields'
 import { formatMoney } from '@/lib/format'
+import { buildPackageContents } from '@/lib/shipping/package-contents'
 import type { ModelWithColors } from '@/lib/queries'
 
 type ItemLine = { key: number; modelId: string; color: string; size: string; quantity: number }
@@ -92,6 +93,12 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   const subtotal = Math.max(itemsTotal + shipping + exchangeDiff, 0)
   const appliedDiscount = Math.min(discount, discountableSubtotal)
   const total = Math.max(subtotal - appliedDiscount, 0)
+
+  const lineOf = (modelId: string, color: string, size: string, quantity: number) => ({ name: modelById(modelId)?.name ?? '', color, size, quantity })
+  const packageContents = buildPackageContents(
+    items.filter((i) => i.modelId).map((i) => lineOf(i.modelId, i.color, i.size, i.quantity)),
+    exchanges.filter((x) => x.newModelId).map((x) => lineOf(x.newModelId, x.newColor, x.newSize, x.newQty)),
+  )
 
   const set = <K extends keyof typeof customer>(key: K, value: (typeof customer)[K]) =>
     setCustomer((c) => ({ ...c, [key]: value }))
@@ -227,9 +234,6 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
               />
             </Field>
           </div>
-          <Field label="ملاحظات" htmlFor={`${uid}-notes`}>
-            <Textarea id={`${uid}-notes`} rows={2} value={customer.notes} onChange={(e) => set('notes', e.target.value)} />
-          </Field>
         </fieldset>
 
         <fieldset className="flex flex-col gap-3">
@@ -426,6 +430,23 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
               </div>
             )
           })}
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-semibold text-primary">ملاحظات للتوصيل / محتوى الطرد</legend>
+          <div className="rounded-xl border border-border bg-background/40 p-3 text-sm">
+            <p className="mb-1 text-xs text-muted-foreground">محتوى الطرد (يُكتب تلقائياً من المنتجات)</p>
+            <p data-testid="package-contents" className="leading-relaxed">{packageContents || '— اختاري المنتجات —'}</p>
+          </div>
+          <Field label="ملاحظة إضافية لشركة التوصيل (اختياري)" htmlFor={`${uid}-notes`}>
+            <Textarea
+              id={`${uid}-notes`}
+              rows={2}
+              placeholder="مثال: الزبونة بدها تستلم الساعة 12"
+              value={customer.notes}
+              onChange={(e) => set('notes', e.target.value)}
+            />
+          </Field>
         </fieldset>
 
         <Field label="خصم على الطلب (شيكل)" htmlFor={`${uid}-discount`}>
