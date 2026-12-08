@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Amiri, IBM_Plex_Sans_Arabic } from 'next/font/google'
 import './globals.css'
 import { SITE_URL } from '@/lib/constants'
+import { MetaPixel } from '@/components/store/meta-pixel'
 export const dynamic = 'force-dynamic'
 // Keep server-side work close to the Neon database in Frankfurt.
 export const preferredRegion = 'fra1'
@@ -61,6 +62,7 @@ export default async function RootLayout({
     <html lang="ar" dir="rtl" className={`${arabic.variable} ${display.variable}`}>
       <body className="min-h-dvh antialiased">
         {children}
+        <MetaPixel />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

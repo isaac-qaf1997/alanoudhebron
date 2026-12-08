@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { checkStoreCoupon, submitStoreOrder } from '@/app/store-actions'
 import { CITY_REGIONS, REGIONS } from '@/lib/constants'
 import { OpostLocationFields } from '@/components/shipping/opost-location-fields'
+import { trackPixel } from '@/lib/meta-pixel'
 
 type Product = { id: number; name: string; price: number; colors: { color: string; stock: number | null; sizes: { size: string; stock: number | null }[] }[] }
 type CartLine = { modelId: number; color: string; size?: string; quantity: number }
@@ -29,6 +30,13 @@ export default function CheckoutForm({ products }: { products: Product[] }) {
   useEffect(() => {
     try { setItems(JSON.parse(localStorage.getItem(KEY) || '[]')) } catch { setItems([]) }
   }, [])
+  const checkoutTracked = useRef(false)
+  useEffect(() => {
+    if (checkoutTracked.current || !items.length || !products.length) return
+    checkoutTracked.current = true
+    const value = items.reduce((sum, line) => sum + (products.find(p => p.id === line.modelId)?.price || 0) * line.quantity, 0)
+    trackPixel('InitiateCheckout', { content_ids: [...new Set(items.map(line => String(line.modelId)))], content_type: 'product', num_items: items.reduce((sum, line) => sum + line.quantity, 0), value, currency: 'ILS' })
+  }, [items, products])
   const itemsTotal = useMemo(() => items.reduce((sum, line) => {
     const product = products.find(p => p.id === line.modelId)
     return sum + (product?.price || 0) * line.quantity
@@ -71,6 +79,11 @@ export default function CheckoutForm({ products }: { products: Product[] }) {
       notifyCartChange()
       sessionStorage.removeItem('alanoud-checkout-request-v1')
       requestKey.current = null
+      // Purchase for ads measurement: products and amount only, no customer details.
+      trackPixel('Purchase', {
+        content_ids: [...new Set(items.map(line => String(line.modelId)))], content_type: 'product',
+        num_items: items.reduce((sum, line) => sum + line.quantity, 0), value: orderTotal, currency: 'ILS',
+      }, `order-${result.orderId}`)
       setDone(result.orderId)
     } catch {
       setError('تعذر الاتصال لإرسال الطلب. حاولي مرة أخرى؛ لن يتكرر الطلب إذا وصلنا الإرسال السابق.')

@@ -11,6 +11,7 @@ import { ProductGallery } from '@/components/store/product-gallery'
 import { StoreHeader } from '@/components/store/store-header'
 import { StoreFooter } from '@/components/store/store-footer'
 import { SITE_URL, whatsAppLink } from '@/lib/constants'
+import { PixelViewContent } from '@/components/store/meta-pixel'
 
 const details = [
   { icon: Truck, title: 'التوصيل', text: 'نوصل لكل مناطق فلسطين خلال 2–5 أيام عمل. الضفة 20 ₪، القدس 30 ₪، مناطق 67 بـ 50 ₪، والداخل 70 ₪.' },
@@ -115,7 +116,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             {product.description ? <p className="mt-5 whitespace-pre-line text-sm leading-8 text-ivory/85">{product.description}</p> : null}
             <div className="my-7 h-px bg-gradient-to-l from-transparent via-gold/40 to-transparent" />
 
-            <AddToCart modelId={product.id} colors={inStock.map((variant) => ({ color: variant.color, stock: variant.stock, imageUrl: cloudinaryImageUrl(variant.imageUrl, 900), galleryUrls: (variant.galleryUrls ?? []).map((url) => cloudinaryImageUrl(url, 900)).filter((url): url is string => Boolean(url)), sizes: variant.sizes.map((size) => ({ size: size.size, stock: size.stock })), sharedSizeStock: variant.sharedSizeStock }))} />
+            <PixelViewContent id={product.id} name={product.name} price={product.price} category={label} />
+            <AddToCart modelId={product.id} name={product.name} price={product.price} colors={inStock.map((variant) => ({ color: variant.color, stock: variant.stock, imageUrl: cloudinaryImageUrl(variant.imageUrl, 900), galleryUrls: (variant.galleryUrls ?? []).map((url) => cloudinaryImageUrl(url, 900)).filter((url): url is string => Boolean(url)), sizes: variant.sizes.map((size) => ({ size: size.size, stock: size.stock })), sharedSizeStock: variant.sharedSizeStock }))} />
             <a href={whatsAppOrder} target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-12 w-full items-center justify-center rounded-full border border-gold/40 px-6 text-sm font-semibold text-gold-light transition hover:border-gold hover:bg-gold/10">اطلبي عبر واتساب</a>
 
             <div className="mt-8 divide-y divide-gold/15 rounded-2xl border border-gold/15 bg-ink-2">
