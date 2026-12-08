@@ -6,7 +6,7 @@ import Image from 'next/image'
 import { Search } from 'lucide-react'
 import { PRODUCT_CATEGORIES, categoryLabel } from '@/lib/categories'
 
-type Product = { id: number; name: string; category: string; price: number; imageUrl: string | null; variants: { color: string }[] }
+type Product = { id: number; name: string; category: string; price: number; compareAtPrice?: number | null; imageUrl: string | null; variants: { color: string }[] }
 
 export function ProductGrid({ products, initialCategory = '' }: { products: Product[]; initialCategory?: string }) {
   const [category, setCategory] = useState(initialCategory)
@@ -64,13 +64,17 @@ export function ProductGrid({ products, initialCategory = '' }: { products: Prod
                   {product.imageUrl
                     ? <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" loading="lazy" className="object-cover transition duration-700 group-hover:scale-[1.04]" />
                     : <div className="flex h-full items-center justify-center text-sm text-sand">صورة المنتج قريباً</div>}
+                  {product.compareAtPrice && product.compareAtPrice > product.price ? <span className="absolute left-2.5 top-2.5 rounded-full bg-red-600/90 px-2.5 py-1 text-[10px] font-bold text-white">خصم</span> : null}
                   <span className="absolute right-2.5 top-2.5 rounded-full bg-ink/75 px-2.5 py-1 text-[10px] text-gold-light backdrop-blur">{categoryLabel(product.category)}</span>
                   <span className="absolute inset-x-2.5 bottom-2.5 translate-y-2 rounded-full bg-gold/95 py-2.5 text-center text-xs font-bold text-ink opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">اختاري اللون والمقاس</span>
                 </div>
                 <div className="mt-3 px-0.5">
                   <h3 className="line-clamp-2 text-sm leading-6 text-ivory sm:text-[15px]">{product.name}</h3>
                   <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-gold-light">{product.price.toFixed(0)} ₪</p>
+                    <p className="flex items-baseline gap-2 text-sm font-bold text-gold-light">
+                      {product.price.toFixed(0)} ₪
+                      {product.compareAtPrice && product.compareAtPrice > product.price ? <span className="text-xs font-normal text-sand line-through">{product.compareAtPrice.toFixed(0)} ₪</span> : null}
+                    </p>
                     {product.variants.length > 1 ? <p className="text-[11px] text-sand">{product.variants.length} ألوان</p> : null}
                   </div>
                 </div>

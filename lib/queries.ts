@@ -40,6 +40,7 @@ export async function getModels() {
     category: model.category,
     sku: model.sku,
     price: model.price,
+    compareAtPrice: model.compareAtPrice,
     cost: model.cost,
     imageUrl: model.imageUrl,
     galleryUrls: model.galleryUrls ?? [],
@@ -62,6 +63,7 @@ export type StoreProduct = {
   name: string
   category: string
   price: number
+  compareAtPrice: number | null
   imageUrl: string | null
   galleryUrls: string[]
   description: string | null
@@ -92,6 +94,7 @@ export async function getStoreProducts(productId?: number): Promise<StoreProduct
     productName: models.name,
     category: models.category,
     price: models.price,
+    compareAtPrice: models.compareAtPrice,
     imageUrl: models.imageUrl,
     description: models.description,
     sizeOptions: models.sizeOptions,
@@ -121,6 +124,7 @@ export async function getStoreProducts(productId?: number): Promise<StoreProduct
         name: row.productName,
         category: row.category,
         price: row.price,
+        compareAtPrice: row.compareAtPrice,
         imageUrl: row.imageUrl,
         galleryUrls: row.modelGalleryUrls ?? [],
         description: row.description,
