@@ -3,13 +3,14 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { notifyCartChange } from '@/components/store/store-header'
+import { trackPixel } from '@/lib/meta-pixel'
 
 const KEY = 'alanoud-cart-v1'
 type SizeVariant = { size: string; stock: number | null }
 type ColorVariant = { color: string; stock: number | null; imageUrl: string | null; galleryUrls: string[]; sizes: SizeVariant[]; sharedSizeStock?: boolean }
 type CartLine = { modelId: number; color: string; size?: string; quantity: number }
 
-export default function AddToCart({ modelId, colors }: { modelId: number; colors: ColorVariant[] }) {
+export default function AddToCart({ modelId, colors, name, price }: { modelId: number; colors: ColorVariant[]; name?: string; price?: number }) {
   const [color, setColor] = useState(colors[0]?.color || '')
   const [selectedSizes, setSelectedSizes] = useState<Record<string, number>>({})
   const [quantity, setQuantity] = useState(1)
@@ -79,6 +80,8 @@ export default function AddToCart({ modelId, colors }: { modelId: number; colors
 
     localStorage.setItem(KEY, JSON.stringify(items))
     notifyCartChange()
+    const addedQty = additions.reduce((sum, line) => sum + line.quantity, 0)
+    trackPixel('AddToCart', { content_ids: [String(modelId)], content_type: 'product', content_name: name, num_items: addedQty, value: (price ?? 0) * addedQty, currency: 'ILS' })
     setMessage(sizeVariants.length
       ? `تمت إضافة ${additions.length} مقاس/مقاسات إلى السلة`
       : 'تمت إضافة المنتج إلى السلة')
