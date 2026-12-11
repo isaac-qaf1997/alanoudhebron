@@ -4,6 +4,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { notifyCartChange } from '@/components/store/store-header'
 import { trackPixel } from '@/lib/meta-pixel'
+import { SizeGuide } from '@/components/store/size-guide'
+import { sizeChartFor } from '@/lib/size-guide'
 
 const KEY = 'alanoud-cart-v1'
 type SizeVariant = { size: string; stock: number | null }
@@ -127,6 +129,7 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
       {sizeVariants.length > 0 ? (
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-ivory">المقاس <span className="font-normal text-sand">(يمكنكِ اختيار أكثر من مقاس)</span></legend>
+          <SizeGuide rows={sizeChartFor(sizeVariants.map((variant) => variant.size))} productName={name ?? ''} />
           <div className="flex flex-wrap gap-2">
             {availableSizes.map((variant) => {
               const active = variant.size in selectedSizes
