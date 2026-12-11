@@ -1,18 +1,41 @@
 // Builds the "package contents" text the courier sees, e.g.
-// "شال مخمل – أحمر – عدد 5، ثوب تطريز – أسود – مقاس L – عدد 1".
+// "شال مخمل – أحمر – عدد 5، ثوب تطريز – ذهبي – مقاسات 38×2، 42، 44 – عدد 4".
 export type ContentsLine = { name: string; color?: string | null; size?: string | null; quantity: number }
 
-export function describeLine(line: ContentsLine) {
-  const parts = [line.name.trim()]
-  if (line.color?.trim()) parts.push(line.color.trim())
-  if (line.size?.trim()) parts.push(`مقاس ${line.size.trim()}`)
-  parts.push(`عدد ${line.quantity}`)
+/** One entry per model and colour; its sizes are listed together so a big order stays short. */
+function describeGroup(name: string, color: string, lines: ContentsLine[]) {
+  const parts = [name]
+  if (color) parts.push(color)
+  const sizes = new Map<string, number>()
+  for (const line of lines) {
+    const size = line.size?.trim()
+    if (size) sizes.set(size, (sizes.get(size) ?? 0) + line.quantity)
+  }
+  if (sizes.size) {
+    const list = [...sizes].map(([size, qty]) => (qty > 1 ? `${size}×${qty}` : size)).join('، ')
+    parts.push(`${sizes.size > 1 ? 'مقاسات' : 'مقاس'} ${list}`)
+  }
+  parts.push(`عدد ${lines.reduce((sum, line) => sum + line.quantity, 0)}`)
   return parts.join(' – ')
 }
 
+function describeAll(lines: ContentsLine[]) {
+  const groups = new Map<string, { name: string; color: string; lines: ContentsLine[] }>()
+  for (const line of lines) {
+    const name = line.name?.trim()
+    if (!name || line.quantity <= 0) continue
+    const color = line.color?.trim() ?? ''
+    const key = `${name}\u0000${color}`
+    const group = groups.get(key) ?? { name, color, lines: [] }
+    group.lines.push(line)
+    groups.set(key, group)
+  }
+  return [...groups.values()].map((group) => describeGroup(group.name, group.color, group.lines))
+}
+
 export function buildPackageContents(items: ContentsLine[], exchanges: ContentsLine[] = []) {
-  const parts = items.filter((i) => i.name && i.quantity > 0).map(describeLine)
-  const swaps = exchanges.filter((i) => i.name && i.quantity > 0).map(describeLine)
+  const parts = describeAll(items)
+  const swaps = describeAll(exchanges)
   if (swaps.length) parts.push(`تبديل: ${swaps.join('، ')}`)
   return parts.join('، ')
 }

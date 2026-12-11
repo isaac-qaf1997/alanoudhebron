@@ -98,6 +98,9 @@ export function OrderCard({ order, isAdmin }: { order: OrderDisplay; isAdmin: bo
             {order.carrierTrackingNumber ? ` · رقم التتبع: ${order.carrierTrackingNumber}` : ''}
             {order.carrierShipmentId ? ` · رقم الشحنة لدى الشركة: ${order.carrierShipmentId}` : ''}
           </span>
+          {order.syncError && !order.carrierShipmentId ? (
+            <span className="text-destructive">ما انبعت لشركة التوصيل: {order.syncError} — أعيدي الإرسال من صفحة الشحن.</span>
+          ) : null}
           {order.shippingError ? (
             <span className="text-destructive">خطأ في مزامنة الشحنة: {order.shippingError}</span>
           ) : null}
