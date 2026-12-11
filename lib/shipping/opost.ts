@@ -56,6 +56,10 @@ async function allRecords(path: string, token: string): Promise<ApiRecord[]> {
     if (next.origin !== BASE || !next.pathname.startsWith('/api/resources/')) {
       throw new Error('رابط الصفحة التالية في Opost غير صالح.')
     }
+    // Opost's next-page links may drop the original filter (e.g. city=3); keep it.
+    for (const [key, value] of new URL(path, BASE).searchParams) {
+      if (key !== 'page' && !next.searchParams.has(key)) next.searchParams.set(key, value)
+    }
     nextUrl = next.toString()
   }
   if (nextUrl) throw new Error('تجاوز جلب بيانات Opost الحد الآمن لعدد الصفحات (100 صفحة).')
@@ -77,7 +81,9 @@ function norm(value: string): string {
 async function apiGet(path: string, token: string): Promise<unknown> {
   const response = await fetch(new URL(path, BASE), {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-    cache: 'no-store', signal: AbortSignal.timeout(12000),
+    // City and area lists rarely change: keep them for 6 hours so saving an order
+    // does not wait for the whole list to download from Opost every time.
+    next: { revalidate: 21600 }, signal: AbortSignal.timeout(12000),
   })
   if (!response.ok) throw new Error(`Opost lookup failed: HTTP ${response.status}`)
   return response.json()
