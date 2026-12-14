@@ -15,6 +15,7 @@ function money(value: number, currency: string) {
 function results(c: AdCampaignRow, currency: string) {
   const parts: string[] = []
   if (c.purchases) parts.push(`${c.purchases} طلب من المتجر (${money(c.purchaseValue, currency)}) — الطلب بـ ${money(c.spend / c.purchases, currency)}`)
+  if (c.chatPurchases) parts.push(`${c.chatPurchases} طلب مسجّل بالمحادثات (واتساب أو ماسنجر)`)
   if (c.messages) parts.push(`${c.messages} محادثة — المحادثة بـ ${money(c.spend / c.messages, currency)}`)
   if (c.engagement) parts.push(`${c.engagement.toLocaleString('en-US')} تفاعل`)
   if (!parts.length) parts.push(`${c.impressions.toLocaleString('en-US')} ظهور`)
