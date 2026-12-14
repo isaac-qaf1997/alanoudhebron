@@ -1,4 +1,4 @@
-import { Banknote, CircleCheckBig, Megaphone, PackageCheck, Scale, TrendingUp, Truck } from 'lucide-react'
+import { Banknote, CircleCheckBig, Megaphone, PackageCheck, Receipt, Scale, TrendingUp, Truck } from 'lucide-react'
 import Link from 'next/link'
 import { CitiesPanel } from '@/components/dashboard/cities-panel'
 import { CourierStatsPanel } from '@/components/dashboard/courier-stats-panel'
@@ -34,6 +34,9 @@ export default async function DashboardPage({
   ])
   const stats = computeStats(orders, couriers)
   const adSpend = ads.configured ? ads.totalSpendIls : null
+  const delivered = stats.statusCounts.delivered
+  const adCostPerDelivered = adSpend !== null && delivered > 0 ? adSpend / delivered : null
+  const profitPerDelivered = delivered > 0 ? stats.netProfit / delivered : null
   const totalPieces = models.reduce((s, m) => s + m.colors.reduce((cs, color) => cs + (color.sizes.length ? color.sizes.reduce((n, size) => n + (size.stock ?? 0), 0) : (color.stock ?? 0)), 0), 0)
   const lowStock = models.flatMap((m) => m.colors.flatMap((color) => color.sizes.length
     ? color.sizes.filter((size) => size.stock !== null && size.stock <= 2).map((size) => ({ id: color.id * 1000 + size.id, label: `${m.name} — ${color.color} — ${size.size}`, stock: size.stock }))
@@ -86,7 +89,7 @@ export default async function DashboardPage({
         />
         <StatCard
           label="الطرود اللي تسلّمت"
-          value={stats.statusCounts.delivered.toLocaleString('en-US')}
+          value={delivered.toLocaleString('en-US')}
           hint={`من أصل ${stats.parcelsOut} طرد خرج`}
           icon={CircleCheckBig}
           tone="success"
@@ -104,6 +107,13 @@ export default async function DashboardPage({
           hint="صافي الأرباح ناقص مصروف الإعلانات لنفس الفترة"
           icon={Scale}
           tone={adSpend === null || stats.netProfit - adSpend >= 0 ? 'success' : 'destructive'}
+        />
+        <StatCard
+          label="تكلفة الإعلان على كل طرد تسلّم"
+          value={adCostPerDelivered === null ? '—' : formatMoney(Math.round(adCostPerDelivered * 100) / 100)}
+          hint={adSpend === null ? 'لسا ما انربطت حسابات ميتا' : profitPerDelivered === null ? 'ما في طرود تسلّمت بهاي الفترة' : `ربح الطرد قبل الإعلانات ${formatMoney(Math.round(profitPerDelivered * 100) / 100)}`}
+          icon={Receipt}
+          tone={adCostPerDelivered === null || profitPerDelivered === null || adCostPerDelivered <= profitPerDelivered ? 'success' : 'destructive'}
         />
       </div>
 
