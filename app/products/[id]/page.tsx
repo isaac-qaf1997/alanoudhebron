@@ -117,7 +117,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             <div className="my-7 h-px bg-gradient-to-l from-transparent via-gold/40 to-transparent" />
 
             <PixelViewContent id={product.id} name={product.name} price={product.price} category={label} />
-            <AddToCart modelId={product.id} name={product.name} price={product.price} colors={inStock.map((variant) => ({ color: variant.color, stock: variant.stock, imageUrl: cloudinaryImageUrl(variant.imageUrl, 900), galleryUrls: (variant.galleryUrls ?? []).map((url) => cloudinaryImageUrl(url, 900)).filter((url): url is string => Boolean(url)), sizes: variant.sizes.map((size) => ({ size: size.size, stock: size.stock })), sharedSizeStock: variant.sharedSizeStock }))} />
+            <AddToCart modelId={product.id} name={product.name} price={product.price} colors={[...inStock, ...product.colors.filter((variant) => !isVariantInStock(variant))].map((variant) => ({ color: variant.color, stock: variant.stock, soldOut: !isVariantInStock(variant), imageUrl: cloudinaryImageUrl(variant.imageUrl, 900), galleryUrls: (variant.galleryUrls ?? []).map((url) => cloudinaryImageUrl(url, 900)).filter((url): url is string => Boolean(url)), sizes: variant.sizes.map((size) => ({ size: size.size, stock: size.stock })), sharedSizeStock: variant.sharedSizeStock }))} />
             <a href={whatsAppOrder} target="_blank" rel="noopener noreferrer" className="mt-3 flex min-h-12 w-full items-center justify-center rounded-full border border-gold/40 px-6 text-sm font-semibold text-gold-light transition hover:border-gold hover:bg-gold/10">اطلبي عبر واتساب</a>
 
             <div className="mt-8 divide-y divide-gold/15 rounded-2xl border border-gold/15 bg-ink-2">
