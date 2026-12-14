@@ -1,4 +1,4 @@
-import { Banknote, PackageCheck, TrendingUp, Truck } from 'lucide-react'
+import { Banknote, CircleCheckBig, Megaphone, PackageCheck, Scale, TrendingUp, Truck } from 'lucide-react'
 import Link from 'next/link'
 import { CitiesPanel } from '@/components/dashboard/cities-panel'
 import { CourierStatsPanel } from '@/components/dashboard/courier-stats-panel'
@@ -13,6 +13,7 @@ import { formatMoney, isDateString, localDateString, monthStart } from '@/lib/fo
 import { getCouriers, getModels, getOrdersInRange } from '@/lib/queries'
 import { requireRole } from '@/lib/auth/session'
 import { computeStats } from '@/lib/stats'
+import { getAdsReport } from '@/lib/meta-ads'
 
 export default async function DashboardPage({
   searchParams,
@@ -25,12 +26,14 @@ export default async function DashboardPage({
   const from = isDateString(params.from) ? params.from : monthStart(today)
   const to = isDateString(params.to) ? params.to : today
 
-  const [orders, couriers, models] = await Promise.all([
+  const [orders, couriers, models, ads] = await Promise.all([
     getOrdersInRange(from, to),
     getCouriers(),
     getModels(),
+    getAdsReport(from, to),
   ])
   const stats = computeStats(orders, couriers)
+  const adSpend = ads.configured ? ads.totalSpendIls : null
   const totalPieces = models.reduce((s, m) => s + m.colors.reduce((cs, color) => cs + (color.sizes.length ? color.sizes.reduce((n, size) => n + (size.stock ?? 0), 0) : (color.stock ?? 0)), 0), 0)
   const lowStock = models.flatMap((m) => m.colors.flatMap((color) => color.sizes.length
     ? color.sizes.filter((size) => size.stock !== null && size.stock <= 2).map((size) => ({ id: color.id * 1000 + size.id, label: `${m.name} — ${color.color} — ${size.size}`, stock: size.stock }))
@@ -80,6 +83,27 @@ export default async function DashboardPage({
           hint={`${formatMoney(stats.collected)} محصّل − ${formatMoney(stats.collectedFees)} رسوم`}
           icon={PackageCheck}
           tone="success"
+        />
+        <StatCard
+          label="الطرود اللي تسلّمت"
+          value={stats.statusCounts.delivered.toLocaleString('en-US')}
+          hint={`من أصل ${stats.parcelsOut} طرد خرج`}
+          icon={CircleCheckBig}
+          tone="success"
+        />
+        <StatCard
+          label="مصروف الإعلانات"
+          value={adSpend === null ? 'غير مربوط' : formatMoney(adSpend)}
+          hint={adSpend === null ? 'لسا ما انربطت حسابات ميتا' : ads.configured && ads.hasErrors ? 'في حساب ما انقرأ، شوفي صفحة الإعلانات' : `${ads.configured ? ads.accounts.length : 0} حساب إعلاني`}
+          icon={Megaphone}
+          tone="warning"
+        />
+        <StatCard
+          label="صافي الربح بعد الإعلانات"
+          value={adSpend === null ? '—' : formatMoney(stats.netProfit - adSpend)}
+          hint="صافي الأرباح ناقص مصروف الإعلانات لنفس الفترة"
+          icon={Scale}
+          tone={adSpend === null || stats.netProfit - adSpend >= 0 ? 'success' : 'destructive'}
         />
       </div>
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/field'
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 
 export function DateRangeFilter({ from, to, today }: { from: string; to: string; today: string }) {
   const router = useRouter()
+  const pathname = usePathname()
   const [pending, startTransition] = useTransition()
   const [range, setRange] = useState({ from, to })
 
@@ -22,7 +23,7 @@ export function DateRangeFilter({ from, to, today }: { from: string; to: string;
   function apply(next: { from: string; to: string }) {
     const ordered = next.from <= next.to ? next : { from: next.to, to: next.from }
     setRange(ordered)
-    startTransition(() => router.push(`/?from=${ordered.from}&to=${ordered.to}`))
+    startTransition(() => router.push(`${pathname}?from=${ordered.from}&to=${ordered.to}`))
   }
 
   return (
