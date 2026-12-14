@@ -11,6 +11,8 @@ export function computeStats(orders: OrderFull[], couriers: CourierPublic[]) {
   let netProfit = 0
   let collected = 0
   let collectedFees = 0
+  let deliveredNew = 0
+  let deliveredExchange = 0
 
   const courierStats = new Map(
     couriers.map((c) => [
@@ -27,6 +29,9 @@ export function computeStats(orders: OrderFull[], couriers: CourierPublic[]) {
     if (status !== 'cancelled') cityCounts.set(order.city, (cityCounts.get(order.city) ?? 0) + 1)
 
     if (status === 'delivered') {
+      // An order with only exchange lines is a swap for an earlier sale, not a new sale.
+      if (order.exchanges.length && !order.items.length) deliveredExchange += 1
+      else deliveredNew += 1
       netProfit += order.total - order.costTotal - order.courierFee
       collected += order.total
       collectedFees += order.courierFee
@@ -53,6 +58,8 @@ export function computeStats(orders: OrderFull[], couriers: CourierPublic[]) {
     collected,
     collectedFees,
     collectedNet: collected - collectedFees,
+    deliveredNew,
+    deliveredExchange,
     statusCounts,
     cities: [...cityCounts.entries()].sort((a, b) => b[1] - a[1]),
     couriers: [...courierStats.values()],

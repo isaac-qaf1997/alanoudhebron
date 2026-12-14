@@ -1,4 +1,4 @@
-import { Banknote, CircleCheckBig, Megaphone, PackageCheck, Receipt, Scale, TrendingUp, Truck } from 'lucide-react'
+import { Banknote, CircleCheckBig, Undo2, Megaphone, PackageCheck, Receipt, Scale, TrendingUp, Truck } from 'lucide-react'
 import Link from 'next/link'
 import { CitiesPanel } from '@/components/dashboard/cities-panel'
 import { CourierStatsPanel } from '@/components/dashboard/courier-stats-panel'
@@ -35,8 +35,10 @@ export default async function DashboardPage({
   const stats = computeStats(orders, couriers)
   const adSpend = ads.configured ? ads.totalSpendIls : null
   const delivered = stats.statusCounts.delivered
-  const adCostPerDelivered = adSpend !== null && delivered > 0 ? adSpend / delivered : null
-  const profitPerDelivered = delivered > 0 ? stats.netProfit / delivered : null
+  const returned = stats.statusCounts.returned
+  const finished = delivered + returned
+  const adCostPerDelivered = adSpend !== null && stats.deliveredNew > 0 ? adSpend / stats.deliveredNew : null
+  const profitPerDelivered = stats.deliveredNew > 0 ? stats.netProfit / stats.deliveredNew : null
   const totalPieces = models.reduce((s, m) => s + m.colors.reduce((cs, color) => cs + (color.sizes.length ? color.sizes.reduce((n, size) => n + (size.stock ?? 0), 0) : (color.stock ?? 0)), 0), 0)
   const lowStock = models.flatMap((m) => m.colors.flatMap((color) => color.sizes.length
     ? color.sizes.filter((size) => size.stock !== null && size.stock <= 2).map((size) => ({ id: color.id * 1000 + size.id, label: `${m.name} — ${color.color} — ${size.size}`, stock: size.stock }))
@@ -90,9 +92,16 @@ export default async function DashboardPage({
         <StatCard
           label="الطرود اللي تسلّمت"
           value={delivered.toLocaleString('en-US')}
-          hint={`من أصل ${stats.parcelsOut} طرد خرج`}
+          hint={`${stats.deliveredNew} طلب جديد · ${stats.deliveredExchange} تبديل · من أصل ${stats.parcelsOut} طرد خرج`}
           icon={CircleCheckBig}
           tone="success"
+        />
+        <StatCard
+          label="الطرود الراجعة"
+          value={returned.toLocaleString('en-US')}
+          hint={finished > 0 ? `${Math.round((returned / finished) * 100)}% من الطرود اللي وصلت أو رجعت · بدون رسوم إرجاع` : 'بدون رسوم إرجاع'}
+          icon={Undo2}
+          tone={returned > 0 ? 'destructive' : 'success'}
         />
         <StatCard
           label="مصروف الإعلانات"
@@ -109,9 +118,9 @@ export default async function DashboardPage({
           tone={adSpend === null || stats.netProfit - adSpend >= 0 ? 'success' : 'destructive'}
         />
         <StatCard
-          label="تكلفة الإعلان على كل طرد تسلّم"
+          label="تكلفة الإعلان على كل طلب جديد تسلّم"
           value={adCostPerDelivered === null ? '—' : formatMoney(Math.round(adCostPerDelivered * 100) / 100)}
-          hint={adSpend === null ? 'لسا ما انربطت حسابات ميتا' : profitPerDelivered === null ? 'ما في طرود تسلّمت بهاي الفترة' : `ربح الطرد قبل الإعلانات ${formatMoney(Math.round(profitPerDelivered * 100) / 100)}`}
+          hint={adSpend === null ? 'لسا ما انربطت حسابات ميتا' : profitPerDelivered === null ? 'ما في طلبات جديدة تسلّمت بهاي الفترة' : `ربح الطلب قبل الإعلانات ${formatMoney(Math.round(profitPerDelivered * 100) / 100)}`}
           icon={Receipt}
           tone={adCostPerDelivered === null || profitPerDelivered === null || adCostPerDelivered <= profitPerDelivered ? 'success' : 'destructive'}
         />
