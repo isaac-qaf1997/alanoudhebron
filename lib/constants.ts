@@ -77,7 +77,8 @@ export function courierFeeFor(
 
 /** The store's WhatsApp number in international format, without "+". */
 export const STORE_WHATSAPP_NUMBER = '970569388780'
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://alanoudhebron.ps').replace(/\/+$/, '')
+// alanoudhebron.ps has expired; switch back (or set NEXT_PUBLIC_SITE_URL) once it is renewed.
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://alanoudhebron.vercel.app').replace(/\/+$/, '')
 
 export function whatsAppLink(message?: string) {
   const base = `https://wa.me/${STORE_WHATSAPP_NUMBER}`
