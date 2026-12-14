@@ -7,11 +7,11 @@ import { trackPixel } from '@/lib/meta-pixel'
 
 const KEY = 'alanoud-cart-v1'
 type SizeVariant = { size: string; stock: number | null }
-type ColorVariant = { color: string; stock: number | null; imageUrl: string | null; galleryUrls: string[]; sizes: SizeVariant[]; sharedSizeStock?: boolean }
+type ColorVariant = { color: string; stock: number | null; soldOut?: boolean; imageUrl: string | null; galleryUrls: string[]; sizes: SizeVariant[]; sharedSizeStock?: boolean }
 type CartLine = { modelId: number; color: string; size?: string; quantity: number }
 
 export default function AddToCart({ modelId, colors, name, price }: { modelId: number; colors: ColorVariant[]; name?: string; price?: number }) {
-  const [color, setColor] = useState(colors[0]?.color || '')
+  const [color, setColor] = useState(colors.find((variant) => !variant.soldOut)?.color || colors[0]?.color || '')
   const [selectedSizes, setSelectedSizes] = useState<Record<string, number>>({})
   const [quantity, setQuantity] = useState(1)
   const [message, setMessage] = useState('')
@@ -21,6 +21,8 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
   const trackedStock = selected?.stock
   const stock = trackedStock == null ? 500 : trackedStock
   const chosenCount = Object.keys(selectedSizes).length
+  // A sold-out colour can still be picked to see its photos, but it cannot be added to the cart.
+  const soldOut = Boolean(selected?.soldOut)
 
   function toggleSize(size: string) {
     setSelectedSizes((current) => {
@@ -33,7 +35,7 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
   }
 
   function add() {
-    if (!selected) return
+    if (!selected || soldOut) return
     const additions: CartLine[] = sizeVariants.length
       ? Object.entries(selectedSizes).map(([size, amount]) => ({ modelId, color, size, quantity: amount }))
       : [{ modelId, color, quantity }]
@@ -105,9 +107,10 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
                 setQuantity(1)
                 setMessage('')
               }}
-              className={`rounded-full border px-5 py-2.5 text-sm transition ${variant.color === color ? 'border-gold bg-gold/15 text-gold-light' : 'border-gold/25 text-sand hover:border-gold/60 hover:text-ivory'}`}
+              className={`rounded-full border px-5 py-2.5 text-sm transition ${variant.soldOut ? 'border-dashed' : ''} ${variant.color === color ? 'border-gold bg-gold/15 text-gold-light' : variant.soldOut ? 'border-gold/20 text-sand/60 hover:border-gold/40' : 'border-gold/25 text-sand hover:border-gold/60 hover:text-ivory'}`}
             >
               {variant.color}
+              {variant.soldOut ? <span className="ms-1.5 text-xs text-red-300/90">(خلص)</span> : null}
             </button>
           ))}
         </div>
@@ -124,7 +127,9 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
         </div>
       ) : null}
 
-      {sizeVariants.length > 0 ? (
+      {soldOut ? (
+        <p role="status" className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">هاد اللون خلص حالياً، اختاري لون تاني من الألوان المتوفرة.</p>
+      ) : sizeVariants.length > 0 ? (
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold text-ivory">المقاس <span className="font-normal text-sand">(يمكنكِ اختيار أكثر من مقاس)</span></legend>
           <div className="flex flex-wrap gap-2">
@@ -191,10 +196,10 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
       <button
         type="button"
         onClick={add}
-        disabled={!selected || (sizeVariants.length > 0 ? chosenCount === 0 : quantity < 1 || quantity > Math.min(20, stock))}
+        disabled={!selected || soldOut || (sizeVariants.length > 0 ? chosenCount === 0 : quantity < 1 || quantity > Math.min(20, stock))}
         className="h-13 min-h-12 w-full rounded-full bg-gold px-7 font-bold text-ink transition hover:bg-gold-light disabled:cursor-not-allowed disabled:opacity-40"
       >
-        أضيفي إلى السلة
+        {soldOut ? 'هاد اللون خلص' : 'أضيفي إلى السلة'}
       </button>
       {message && (
         <p role="status" className="text-sm text-gold-light">
