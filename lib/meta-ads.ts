@@ -18,6 +18,7 @@ export type AdCampaignRow = {
   engagement: number
   purchases: number
   purchaseValue: number
+  chatPurchases: number
 }
 
 export type AdAccountReport = {
@@ -48,7 +49,10 @@ function sumActions(actions: Action[] | undefined, types: string[]) {
 
 const MESSAGE_TYPES = ['onsite_conversion.messaging_conversation_started_7d']
 const ENGAGEMENT_TYPES = ['post_engagement']
-const PURCHASE_TYPES = ['offsite_conversion.fb_pixel_purchase', 'purchase', 'omni_purchase']
+// Store purchases come from the website pixel only. A purchase recorded inside WhatsApp or
+// Messenger (a chat marked as an order) is reported as onsite_conversion.purchase, with no amount.
+const PURCHASE_TYPES = ['offsite_conversion.fb_pixel_purchase']
+const CHAT_PURCHASE_TYPES = ['onsite_conversion.purchase']
 
 async function graph<T>(path: string, params: Record<string, string>, token: string): Promise<T> {
   const url = `${GRAPH}/${path}?${new URLSearchParams(params)}`
@@ -83,6 +87,7 @@ async function accountReport(id: string, from: string, to: string, token: string
       engagement: sumActions(row.actions as Action[], ENGAGEMENT_TYPES),
       purchases: sumActions(row.actions as Action[], PURCHASE_TYPES),
       purchaseValue: sumActions(row.action_values as Action[], PURCHASE_TYPES),
+      chatPurchases: sumActions(row.actions as Action[], CHAT_PURCHASE_TYPES),
     })).sort((a, b) => b.spend - a.spend)
     return {
       id,
