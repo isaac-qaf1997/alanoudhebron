@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { notifyCartChange } from '@/components/store/store-header'
 import { trackPixel } from '@/lib/meta-pixel'
+import { SHOW_IMAGE_EVENT } from '@/components/store/product-gallery'
 
 const KEY = 'alanoud-cart-v1'
 type SizeVariant = { size: string; stock: number | null }
@@ -121,7 +122,9 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
           <p className="text-sm font-semibold text-ivory">صور لون {selected.color}</p>
           <div className="flex flex-wrap gap-2">
             {[selected.imageUrl, ...(selected.galleryUrls ?? [])].filter((url): url is string => Boolean(url)).map((url, index) => (
-              <img key={url + index} src={url} alt={`لون ${selected.color} - صورة ${index + 1}`} loading="lazy" className="size-20 rounded-xl border border-gold/30 object-cover" />
+              <button key={url + index} type="button" onClick={() => window.dispatchEvent(new CustomEvent(SHOW_IMAGE_EVENT, { detail: { url } }))} aria-label={`كبّري صورة لون ${selected.color} رقم ${index + 1}`} className="overflow-hidden rounded-xl border border-gold/30 transition hover:border-gold focus-visible:border-gold">
+                <img src={url} alt={`لون ${selected.color} - صورة ${index + 1}`} loading="lazy" className="size-20 object-cover" />
+              </button>
             ))}
           </div>
         </div>
