@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react'
+import { Menu, Search, ShoppingBag, X } from 'lucide-react'
 import { whatsAppLink } from '@/lib/constants'
 import { STORE_NAV } from '@/lib/store-nav'
 
@@ -66,7 +66,6 @@ export function StoreHeader({ active }: { active?: string }) {
             </span>
           </Link>
           <div className="flex items-center justify-end gap-1">
-            <Link href="/login" aria-label="حسابي" className="hidden size-10 place-items-center rounded-full text-ivory transition hover:bg-white/5 sm:grid"><UserRound className="size-5" /></Link>
             <Link href="/cart" aria-label={`سلة التسوق${count ? `، ${count} قطعة` : ''}`} className="relative grid size-10 place-items-center rounded-full text-ivory transition hover:bg-white/5">
               <ShoppingBag className="size-5" />
               {count > 0 ? <span className="absolute -left-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold leading-5 text-ink">{count > 99 ? '99+' : count}</span> : null}
