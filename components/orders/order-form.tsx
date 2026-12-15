@@ -1,5 +1,6 @@
 'use client'
 
+import { toLatinDigits } from '@/lib/utils'
 import { cloudinaryImageUrl } from '@/lib/images'
 import { ArrowLeftRight, Plus, Trash2 } from 'lucide-react'
 import { useId, useState, useTransition } from 'react'
@@ -202,7 +203,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
               dir="ltr"
               className="text-end"
               value={customer.phone}
-              onChange={(e) => set('phone', e.target.value)}
+              onChange={(e) => set('phone', toLatinDigits(e.target.value))}
               required
             />
           </Field>
