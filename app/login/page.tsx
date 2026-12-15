@@ -2,7 +2,8 @@ import { redirect } from 'next/navigation'
 import { LoginForm } from '@/components/auth/auth-form'
 import { getCurrentUser, userCount } from '@/lib/auth/session'
 
-export const metadata = { title: 'تسجيل الدخول | العنود للزي الشرعي' }
+// noindex (not a robots.txt block) so search engines can see it and drop the old login result.
+export const metadata = { title: 'تسجيل الدخول | العنود للزي الشرعي', robots: { index: false, follow: false } }
 
 export default async function LoginPage() {
   const user = await getCurrentUser()
