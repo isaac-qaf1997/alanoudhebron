@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
-import { OrderForm } from '@/components/orders/order-form'
-import { OrdersList } from '@/components/orders/orders-list'
+import { OrdersWorkspace } from '@/components/orders/orders-workspace'
 import { requireUser } from '@/lib/auth/session'
 import { getCouriers, getModels, getOrders } from '@/lib/queries'
 import { toOrderDisplay } from '@/lib/order-display'
@@ -14,9 +13,12 @@ export default async function OrdersPage() {
   const orderCouriers = couriers.map(({ id, name }) => ({ id, name }))
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[440px_minmax(0,1fr)]">
-      <OrderForm models={orderModels} couriers={orderCouriers} />
-      <OrdersList orders={orders.map(toOrderDisplay)} isAdmin={user.role === 'admin'} />
-    </div>
+    <OrdersWorkspace
+      models={orderModels}
+      couriers={orderCouriers}
+      orders={orders.map(toOrderDisplay)}
+      isAdmin={user.role === 'admin'}
+      className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[440px_minmax(0,1fr)]"
+    />
   )
 }

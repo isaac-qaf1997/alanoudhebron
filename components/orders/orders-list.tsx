@@ -9,7 +9,7 @@ import { REGIONS, REGION_KEYS, STATUSES, STATUS_KEYS } from '@/lib/constants'
 import type { CourierPublic } from '@/lib/db/schema'
 import type { OrderDisplay } from '@/lib/order-display'
 
-export function OrdersList({ orders, isAdmin }: { orders: OrderDisplay[]; isAdmin: boolean }) {
+export function OrdersList({ orders, isAdmin, onEdit }: { orders: OrderDisplay[]; isAdmin: boolean; onEdit?: (order: OrderDisplay) => void }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const [region, setRegion] = useState('')
@@ -66,7 +66,7 @@ export function OrdersList({ orders, isAdmin }: { orders: OrderDisplay[]; isAdmi
         <ul className="flex flex-col gap-3">
           {filtered.map((order) => (
             <li key={order.id}>
-              <OrderCard order={order} isAdmin={isAdmin} />
+              <OrderCard order={order} isAdmin={isAdmin} onEdit={onEdit} />
             </li>
           ))}
         </ul>
