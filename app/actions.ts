@@ -476,7 +476,10 @@ export type OrderInput = {
   notes?: string
   discount?: number
   items: { modelId: number; color: string; size?: string; quantity: number }[]
-  exchanges: {
+  /** Pieces the customer gives back (exchange). The new pieces go in items. */
+  returns?: { modelId: number; color: string; size?: string; quantity: number }[]
+  /** Older paired form: one returned piece swapped for one new piece. */
+  exchanges?: {
     returnedModelId: number
     returnedColor: string
     returnedSize?: string
@@ -519,8 +522,14 @@ export async function createOrder(input: OrderInput) {
       newSize: text(e.newSize, 40) || null,
       newQty: qty(e.newQty),
     }))
+    const returns = (input.returns ?? []).map((r) => ({
+      modelId: id(r.modelId),
+      color: text(r.color, 60),
+      size: text(r.size, 40) || null,
+      quantity: qty(r.quantity),
+    }))
     if (items.length + exchanges.length === 0) throw new UserError('أضيفي منتجاً واحداً على الأقل')
-    if (items.length > 50 || exchanges.length > 20) throw new UserError('عدد الأسطر كبير جداً')
+    if (items.length > 50 || exchanges.length > 20 || returns.length > 50) throw new UserError('عدد الأسطر كبير جداً')
 
     const totalQty =
       items.reduce((s, i) => s + i.quantity, 0) + exchanges.reduce((s, e) => s + e.newQty, 0)
@@ -536,6 +545,7 @@ export async function createOrder(input: OrderInput) {
         ...new Set([
           ...items.map((i) => i.modelId),
           ...exchanges.flatMap((e) => [e.returnedModelId, e.newModelId]),
+          ...returns.map((r) => r.modelId),
         ]),
       ]
       // Keep transaction queries sequential on the same PostgreSQL client.
@@ -592,7 +602,7 @@ export async function createOrder(input: OrderInput) {
       })
 
       let exchangeDiff = 0
-      const exchangeRows = exchanges.map((ex) => {
+      const exchangeRows: Omit<typeof orderExchanges.$inferInsert, 'orderId'>[] = exchanges.map((ex) => {
         const returned = getModel(ex.returnedModelId)
         const replacement = getModel(ex.newModelId)
         const newVariant = getVariant(ex.newModelId, ex.newColor, ex.newSize, true)!
@@ -609,6 +619,21 @@ export async function createOrder(input: OrderInput) {
           newQty: ex.newQty, newPrice: replacement.price, newCost: replacement.cost, diff,
         }
       })
+      // A returned piece on its own: it goes back to stock and its value comes off the order.
+      // The new pieces are ordinary items, so the row keeps no "new" side.
+      for (const ret of returns) {
+        const returned = getModel(ret.modelId)
+        addNeed(getVariant(ret.modelId, ret.color, ret.size, true)!, -ret.quantity)
+        const diff = -returned.price * ret.quantity
+        exchangeDiff += diff
+        costTotal -= returned.cost * ret.quantity
+        exchangeRows.push({
+          returnedModelId: returned.id, returnedName: returned.name, returnedColor: ret.color || null,
+          returnedSize: ret.size, returnedQty: ret.quantity, returnedPrice: returned.price, returnedCost: returned.cost,
+          newModelId: null, newName: '', newColor: null, newSize: null,
+          newQty: 0, newPrice: 0, newCost: 0, diff,
+        })
+      }
 
       for (const need of stockNeeds.values()) {
         if (need.needed <= 0) continue

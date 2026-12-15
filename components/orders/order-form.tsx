@@ -16,31 +16,9 @@ import { buildPackageContents } from '@/lib/shipping/package-contents'
 import type { ModelWithColors } from '@/lib/queries'
 
 type ItemLine = { key: number; modelId: string; color: string; size: string; quantity: number }
-type ExchangeLine = {
-  key: number
-  returnedModelId: string
-  returnedColor: string
-  returnedSize: string
-  returnedQty: number
-  newModelId: string
-  newColor: string
-  newSize: string
-  newQty: number
-}
 
 let lineKey = 0
 const newItem = (): ItemLine => ({ key: ++lineKey, modelId: '', color: '', size: '', quantity: 1 })
-const newExchange = (): ExchangeLine => ({
-  key: ++lineKey,
-  returnedModelId: '',
-  returnedColor: '',
-  returnedSize: '',
-  returnedQty: 1,
-  newModelId: '',
-  newColor: '',
-  newSize: '',
-  newQty: 1,
-})
 
 const emptyCustomer = {
   customerName: '',
@@ -72,7 +50,8 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   const freshCustomer = () => ({ ...emptyCustomer, courierId: defaultCourierId })
   const [customer, setCustomer] = useState(freshCustomer)
   const [items, setItems] = useState<ItemLine[]>(() => [newItem()])
-  const [exchanges, setExchanges] = useState<ExchangeLine[]>([])
+  // Pieces the customer hands back on an exchange; the new pieces are ordinary items.
+  const [returns, setReturns] = useState<ItemLine[]>([])
   const [discount, setDiscount] = useState(0)
   const [message, setMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null)
 
@@ -106,10 +85,8 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   const priceOf = (id: string) => modelById(id)?.price ?? 0
 
   const itemsTotal = items.reduce((s, i) => s + priceOf(i.modelId) * i.quantity, 0)
-  const exchangeDiff = exchanges.reduce(
-    (s, e) => s + priceOf(e.newModelId) * e.newQty - priceOf(e.returnedModelId) * e.returnedQty,
-    0,
-  )
+  const returnsTotal = returns.reduce((s, r) => s + priceOf(r.modelId) * r.quantity, 0)
+  const exchangeDiff = -returnsTotal
   const shipping = customer.region ? REGIONS[customer.region].fee : 0
   const discountableSubtotal = itemsTotal + Math.max(0, exchangeDiff)
   const subtotal = Math.max(itemsTotal + shipping + exchangeDiff, 0)
@@ -119,7 +96,8 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   const lineOf = (modelId: string, color: string, size: string, quantity: number) => ({ name: modelById(modelId)?.name ?? '', color, size, quantity })
   const packageContents = buildPackageContents(
     items.filter((i) => i.modelId).map((i) => lineOf(i.modelId, i.color, i.size, i.quantity)),
-    exchanges.filter((x) => x.newModelId).map((x) => lineOf(x.newModelId, x.newColor, x.newSize, x.newQty)),
+    [],
+    returns.filter((r) => r.modelId).map((r) => lineOf(r.modelId, r.color, r.size, r.quantity)),
   )
 
   const set = <K extends keyof typeof customer>(key: K, value: (typeof customer)[K]) =>
@@ -128,8 +106,8 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   function updateItem(key: number, patch: Partial<ItemLine>) {
     setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)))
   }
-  function updateExchange(key: number, patch: Partial<ExchangeLine>) {
-    setExchanges((list) => list.map((e) => (e.key === key ? { ...e, ...patch } : e)))
+  function updateReturn(key: number, patch: Partial<ItemLine>) {
+    setReturns((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)))
   }
 
   function onCityChange(city: string) {
@@ -141,9 +119,13 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
     e.preventDefault()
     setMessage(null)
     const filledItems = items.filter((i) => i.modelId)
-    const filledExchanges = exchanges.filter((x) => x.returnedModelId && x.newModelId)
-    if (filledItems.some((i) => !i.color) || filledExchanges.some((x) => !x.returnedColor || !x.newColor)) {
+    const filledReturns = returns.filter((r) => r.modelId)
+    if (filledItems.some((i) => !i.color) || filledReturns.some((r) => !r.color)) {
       setMessage({ type: 'error', text: 'اختاري اللون لكل موديل' })
+      return
+    }
+    if (filledReturns.length && !filledItems.length) {
+      setMessage({ type: 'error', text: 'أضيفي القطع الجديدة اللي بدها إياها الزبونة بقسم المنتجات' })
       return
     }
     startTransition(async () => {
@@ -153,21 +135,12 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
         region: customer.region,
         courierId: customer.courierId ? Number(customer.courierId) : null,
         items: filledItems.map((i) => ({ modelId: Number(i.modelId), color: i.color, size: i.size || undefined, quantity: i.quantity })),
-        exchanges: filledExchanges.map((x) => ({
-          returnedModelId: Number(x.returnedModelId),
-          returnedColor: x.returnedColor,
-          returnedSize: x.returnedSize || undefined,
-          returnedQty: x.returnedQty,
-          newModelId: Number(x.newModelId),
-          newColor: x.newColor,
-          newSize: x.newSize || undefined,
-          newQty: x.newQty,
-        })),
+        returns: filledReturns.map((r) => ({ modelId: Number(r.modelId), color: r.color, size: r.size || undefined, quantity: r.quantity })),
       })
       if (result.ok) {
         setCustomer(freshCustomer())
         setItems([newItem()])
-        setExchanges([])
+        setReturns([])
         setDiscount(0)
         setMessage({ type: 'success', text: 'تم إنشاء الطلب وخصم المخزون' })
       } else {
@@ -316,56 +289,38 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
         </fieldset>
 
         <fieldset className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <legend className="text-sm font-semibold text-primary">الاستبدال</legend>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setExchanges((l) => [...l, newExchange()])}
-            >
-              <ArrowLeftRight className="size-4" />
-              إضافة استبدال
-            </Button>
-          </div>
-          {exchanges.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              لاستبدال قطعة سابقة بقطعة جديدة، يُحسب فرق السعر تلقائياً.
-            </p>
-          ) : null}
-          {exchanges.map((ex, index) => {
-            const returned = modelById(ex.returnedModelId)
-            const replacement = modelById(ex.newModelId)
-            const returnedColor = colorOf(returned, ex.returnedColor)
-            const replacementColor = colorOf(replacement, ex.newColor)
-            const returnedImage = returnedColor?.imageUrl || returned?.imageUrl
-            const replacementImage = replacementColor?.imageUrl || replacement?.imageUrl
-            const diff = priceOf(ex.newModelId) * ex.newQty - priceOf(ex.returnedModelId) * ex.returnedQty
+          <legend className="mb-2 text-sm font-semibold text-primary">تبديل — القطع المرجعة</legend>
+          <p className="text-xs text-muted-foreground">
+            إذا الزبونة بدها تبدّل: حطي القطع الجديدة فوق بالمنتجات، وهون القطع اللي رح ترجّعها. بترجع عالمخزون وسعرها بينقص من الطلب تلقائياً.
+          </p>
+          {returns.map((ret, index) => {
+            const model = modelById(ret.modelId)
+            const selectedColor = colorOf(model, ret.color)
+            const productImage = selectedColor?.imageUrl || model?.imageUrl
             return (
-              <div key={ex.key} className="flex flex-col gap-2 rounded-xl border border-info/25 bg-info/5 p-3">
+              <div key={ret.key} className="flex flex-col gap-2 rounded-xl border border-info/25 bg-info/5 p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">استبدال {index + 1}</span>
+                  <span className="text-xs text-muted-foreground">قطعة مرجعة {index + 1}</span>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    onClick={() => setExchanges((l) => l.filter((x) => x.key !== ex.key))}
-                    aria-label={`حذف الاستبدال ${index + 1}`}
+                    onClick={() => setReturns((l) => l.filter((r) => r.key !== ret.key))}
+                    aria-label={`حذف القطعة المرجعة ${index + 1}`}
                   >
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
-                <p className="text-xs font-medium text-muted-foreground">القطعة المُرجعة</p>
-                {modelPicker('الموديل المُرجع', 'اختاري الموديل المُرجع', ex.returnedModelId, (id) => updateExchange(ex.key, { returnedModelId: id, returnedColor: '', returnedSize: '' }))}
+                {modelPicker('الموديل المُرجع', 'اختاري الموديل المُرجع', ret.modelId, (id) => updateReturn(ret.key, { modelId: id, color: '', size: '' }))}
                 <div className="grid grid-cols-[1fr_96px] gap-2">
                   <Select
                     aria-label="لون القطعة المُرجعة"
-                    value={ex.returnedColor}
-                    disabled={!returned}
-                    onChange={(e) => updateExchange(ex.key, { returnedColor: e.target.value, returnedSize: '' })}
+                    value={ret.color}
+                    disabled={!model}
+                    onChange={(e) => updateReturn(ret.key, { color: e.target.value, size: '' })}
                   >
                     <option value="">اللون</option>
-                    {returned?.colors.map((c) => (
+                    {model?.colors.map((c) => (
                       <option key={c.id} value={c.color}>
                         {c.color}
                       </option>
@@ -375,50 +330,21 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                     aria-label="كمية القطع المُرجعة"
                     type="number"
                     min={1}
-                    value={ex.returnedQty}
-                    onChange={(e) => updateExchange(ex.key, { returnedQty: Math.max(1, Number(e.target.value) || 1) })}
+                    max={500}
+                    value={ret.quantity}
+                    onChange={(e) => updateReturn(ret.key, { quantity: Math.max(1, Number(e.target.value) || 1) })}
                   />
                 </div>
-                {returnedColor?.sizes?.length ? <Select aria-label="مقاس القطعة المُرجعة" value={ex.returnedSize} onChange={(e) => updateExchange(ex.key, { returnedSize: e.target.value })}><option value="">المقاس المُرجع</option>{returnedColor.sizes.map(s => <option key={s.id} value={s.size}>{s.size}</option>)}</Select> : null}
-                {returnedImage ? <ProductImagePreview src={returnedImage} label={`${returned?.name ?? ''} — ${ex.returnedColor}`} /> : null}
-                <p className="text-xs font-medium text-muted-foreground">القطعة الجديدة</p>
-                {modelPicker('الموديل الجديد', 'اختاري الموديل الجديد', ex.newModelId, (id) => updateExchange(ex.key, { newModelId: id, newColor: '', newSize: '' }))}
-                <div className="grid grid-cols-[1fr_96px] gap-2">
-                  <Select
-                    aria-label="لون القطعة الجديدة"
-                    value={ex.newColor}
-                    disabled={!replacement}
-                    onChange={(e) => updateExchange(ex.key, { newColor: e.target.value, newSize: '' })}
-                  >
-                    <option value="">اللون</option>
-                    {replacement?.colors.map((c) => (
-                      <option key={c.id} value={c.color} disabled={c.stock !== null && c.stock <= 0}>
-                        {c.color} ({colorStockLabel(c)})
-                      </option>
-                    ))}
-                  </Select>
-                  <Input
-                    aria-label="كمية القطع الجديدة"
-                    type="number"
-                    min={1}
-                    value={ex.newQty}
-                    onChange={(e) => updateExchange(ex.key, { newQty: Math.max(1, Number(e.target.value) || 1) })}
-                  />
-                </div>
-                {replacementColor?.sizes?.length ? <Select aria-label="مقاس القطعة الجديدة" value={ex.newSize} onChange={(e) => updateExchange(ex.key, { newSize: e.target.value })}><option value="">المقاس الجديد</option>{replacementColor.sizes.map(s => <option key={s.id} value={s.size} disabled={s.stock === 0}>{s.size}{s.stock === null ? '' : ' (' + s.stock + ' متوفر)'}</option>)}</Select> : null}
-                {replacementImage ? <ProductImagePreview src={replacementImage} label={`${replacement?.name ?? ''} — ${ex.newColor}`} /> : null}
-                {returned && replacement ? (
-                  <p className="text-xs">
-                    فرق السعر:{' '}
-                    <span className={diff >= 0 ? 'font-semibold text-success' : 'font-semibold text-destructive'}>
-                      {diff >= 0 ? '+' : ''}
-                      {formatMoney(diff)}
-                    </span>
-                  </p>
-                ) : null}
+                {selectedColor?.sizes?.length ? <Select aria-label="مقاس القطعة المُرجعة" value={ret.size} onChange={(e) => updateReturn(ret.key, { size: e.target.value })}><option value="">اختاري المقاس المُرجع</option>{selectedColor.sizes.map((s) => <option key={s.id} value={s.size}>{s.size}</option>)}</Select> : null}
+                {productImage ? <ProductImagePreview src={productImage} label={`${model?.name ?? ''} — ${ret.color}`} /> : null}
+                {model ? <p className="text-xs">ينقص من الطلب: <span className="font-semibold text-destructive">− {formatMoney(model.price * ret.quantity)}</span></p> : null}
               </div>
             )
           })}
+          <Button type="button" variant="outline" size="sm" onClick={() => setReturns((l) => [...l, newItem()])}>
+            <ArrowLeftRight className="size-4" />
+            {returns.length ? 'إضافة قطعة مرجعة ثانية' : 'إضافة قطعة مرجعة (تبديل)'}
+          </Button>
         </fieldset>
 
         <fieldset className="flex flex-col gap-3">
@@ -456,10 +382,10 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
             <dt className="text-muted-foreground">قيمة المنتجات</dt>
             <dd className="tabular-nums">{formatMoney(itemsTotal)}</dd>
           </div>
-          {exchanges.length > 0 ? (
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">فرق الاستبدال</dt>
-              <dd className="tabular-nums">{formatMoney(exchangeDiff)}</dd>
+          {returnsTotal > 0 ? (
+            <div className="flex justify-between text-destructive">
+              <dt>قيمة القطع المرجعة</dt>
+              <dd className="tabular-nums">− {formatMoney(returnsTotal)}</dd>
             </div>
           ) : null}
           <div className="flex justify-between">
