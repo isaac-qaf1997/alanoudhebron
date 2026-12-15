@@ -95,7 +95,14 @@ export default function CheckoutForm({ products }: { products: Product[] }) {
   }
   if (done) return <section className="mx-auto max-w-xl rounded-3xl border border-[#8f6a39]/70 bg-[#1b140f] p-8 text-center shadow-sm"><div className="text-4xl">✓</div><h1 className="mt-4 text-2xl font-bold">تم استلام طلبك بنجاح</h1><p className="mt-3 leading-8 text-[#bca681]">رقم طلبك: <b>#{done}</b>. سنتواصل معك لتأكيد التفاصيل.</p><div className="mt-6 flex flex-col items-center gap-3"><a href={whatsAppLink(`مرحباً، أرسلت طلباً من المتجر برقم #${done}`)} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full border border-[#25d366]/70 bg-[#0f1a12] px-7 py-3 font-semibold text-[#d6f5df]">تأكيد الطلب عبر واتساب</a><Link href="/shop" className="inline-block rounded-full bg-gradient-to-b from-[#f5dfb6] to-[#c99b5c] px-7 py-3 font-bold text-[#1c140c]">العودة للمتجر</Link></div></section>
   if (!items.length) return <section className="rounded-2xl border border-[#8f6a39]/70 bg-[#1b140f] p-8 text-center"><p>سلتك فارغة.</p><Link className="mt-4 inline-block text-[#765637] underline" href="/shop">تصفحي المنتجات</Link></section>
-  return <form onSubmit={submit} className="grid grid-cols-1 gap-8 text-[#f3dfbd] lg:grid-cols-[minmax(0,1fr)_360px] [&_input:not([type=radio])]:border-[#765b3b] [&_input:not([type=radio])]:bg-[#100c09] [&_input:not([type=radio])]:text-[#f5e5ca]">
+  // Browser "fill out this field" bubbles follow the phone's language; keep them Arabic like the rest of the page.
+  const arabicValidity = (event: React.FormEvent<HTMLFormElement>) => {
+    const field = event.target as HTMLInputElement | HTMLTextAreaElement
+    // Skip the hidden inputs behind the city/area pickers: they never fire "input", so a custom message would stick.
+    if (field.validity?.valueMissing && field.getAttribute('aria-hidden') !== 'true') field.setCustomValidity('يرجى تعبئة هذه الخانة')
+  }
+  const clearValidity = (event: React.FormEvent<HTMLFormElement>) => { (event.target as HTMLInputElement).setCustomValidity?.('') }
+  return <form onSubmit={submit} onInvalidCapture={arabicValidity} onInputCapture={clearValidity} className="grid grid-cols-1 gap-8 text-[#f3dfbd] lg:grid-cols-[minmax(0,1fr)_360px] [&_input:not([type=radio])]:border-[#765b3b] [&_input:not([type=radio])]:bg-[#100c09] [&_input:not([type=radio])]:text-[#f5e5ca]">
     <div className="space-y-5 rounded-3xl border border-[#8f6a39]/70 bg-[#1b140f] p-5 sm:p-6">
       <h1 className="text-2xl font-bold">بيانات التوصيل</h1>
       <label className="block text-sm">الاسم الكامل<input required maxLength={120} value={form.customerName} onChange={e=>update('customerName',e.target.value)} className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-[#f5e5ca]"/></label>
@@ -122,6 +129,7 @@ export default function CheckoutForm({ products }: { products: Product[] }) {
         <p className="font-semibold">الدفع نقدًا عند الاستلام</p>
         <p className="mt-1 text-sm text-[#bca681]">ادفعي قيمة طلبكِ لمندوب التوصيل عند استلام الطرد.</p>
       </div>
+      <div className="flex items-center justify-between rounded-xl border border-[#8f6a39]/60 bg-[#100c09] p-4 lg:hidden"><span className="text-sm">الإجمالي النهائي <span className="text-xs text-[#bca681]">(شامل التوصيل)</span></span><b className="text-lg">{orderTotal.toFixed(2)} ₪</b></div>
       {error && <p role="alert" className="rounded-xl border border-red-900/50 bg-red-950/40 p-3 text-sm text-red-200">{error}</p>}
       <button disabled={busy} className="w-full rounded-full border border-[#f1d29b] bg-gradient-to-b from-[#f5dfb6] to-[#c99b5c] px-6 py-4 font-bold text-[#1c140c] disabled:opacity-50">{busy?'جارٍ إرسال الطلب...':'تأكيد الطلب'}</button>
     </div>

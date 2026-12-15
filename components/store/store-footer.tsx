@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { whatsAppLink } from '@/lib/constants'
+import { STORE_ADDRESS, STORE_MAP_URL, STORE_PHONE_DISPLAY, STORE_WHATSAPP_NUMBER, whatsAppLink } from '@/lib/constants'
 import { STORE_NAV } from '@/lib/store-nav'
 import { TatreezBand } from '@/components/store/tatreez'
 
@@ -35,7 +35,11 @@ export function StoreFooter() {
         </div>
         <div className="col-span-2 lg:col-span-1">
           <p className="text-sm font-semibold text-ivory">تواصلي معنا</p>
-          <p className="mt-4 text-sm leading-7">لأي سؤال عن المقاس أو اللون أو القماش، نرد عليكِ على واتساب.</p>
+          <address className="mt-4 space-y-2 text-sm not-italic leading-7">
+            <p>📍 {STORE_ADDRESS} · <a href={STORE_MAP_URL} target="_blank" rel="noopener noreferrer" className="text-gold-light underline underline-offset-4">افتحي على الخريطة</a></p>
+            <p>📞 <a href={`tel:+${STORE_WHATSAPP_NUMBER}`} dir="ltr" className="text-gold-light underline underline-offset-4">{STORE_PHONE_DISPLAY}</a></p>
+          </address>
+          <p className="mt-3 text-sm leading-7">لأي سؤال عن المقاس أو اللون أو القماش، نرد عليكِ على واتساب.</p>
           <a href={whatsAppLink('مرحباً، عندي استفسار عن منتجاتكم')} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex h-11 items-center justify-center rounded-full bg-gold px-6 text-sm font-bold text-ink transition hover:bg-gold-light">راسلينا على واتساب</a>
           <ul className="mt-5 flex flex-wrap gap-2 text-xs">
             {social.map((item) => <li key={item.label}><a href={item.href} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full border border-gold/30 px-4 py-2 transition hover:border-gold hover:text-gold-light">{item.label}</a></li>)}

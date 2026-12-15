@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { notifyCartChange } from '@/components/store/store-header'
 import { trackPixel } from '@/lib/meta-pixel'
@@ -16,6 +16,17 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
   const [selectedSizes, setSelectedSizes] = useState<Record<string, number>>({})
   const [quantity, setQuantity] = useState(1)
   const [message, setMessage] = useState('')
+  // A bar pinned to the bottom of the phone screen while the real button is out of sight.
+  const [barVisible, setBarVisible] = useState(false)
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const target = buttonRef.current
+    if (!target || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setBarVisible(!entry.isIntersecting))
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [])
   const selected = colors.find((variant) => variant.color === color)
   const sizeVariants = selected?.sizes ?? []
   const availableSizes = sizeVariants.filter((variant) => variant.stock === null || variant.stock > 0)
@@ -24,6 +35,7 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
   const chosenCount = Object.keys(selectedSizes).length
   // A sold-out colour can still be picked to see its photos, but it cannot be added to the cart.
   const soldOut = Boolean(selected?.soldOut)
+  const readyToAdd = Boolean(selected) && !soldOut && (sizeVariants.length > 0 ? chosenCount > 0 : quantity >= 1 && quantity <= Math.min(20, stock))
 
   function toggleSize(size: string) {
     setSelectedSizes((current) => {
@@ -85,15 +97,13 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
     notifyCartChange()
     const addedQty = additions.reduce((sum, line) => sum + line.quantity, 0)
     trackPixel('AddToCart', { content_ids: [String(modelId)], content_type: 'product', content_name: name, num_items: addedQty, value: (price ?? 0) * addedQty, currency: 'ILS' })
-    setMessage(sizeVariants.length
-      ? `تمت إضافة ${additions.length} مقاس/مقاسات إلى السلة`
-      : 'تمت إضافة المنتج إلى السلة')
+    setMessage(addedQty > 1 ? `تمت إضافة ${addedQty} قطع إلى السلة ✓` : 'تمت إضافة القطعة إلى السلة ✓')
     setSelectedSizes({})
     setQuantity(1)
   }
 
   return (
-    <div className="space-y-6 text-ivory">
+    <div ref={pickerRef} className="scroll-mt-24 space-y-6 text-ivory">
       <fieldset>
         <legend className="text-sm font-semibold text-ivory">اللون: <span className="font-normal text-sand">{color}</span></legend>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -197,6 +207,7 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
       )}
 
       <button
+        ref={buttonRef}
         type="button"
         onClick={add}
         disabled={!selected || soldOut || (sizeVariants.length > 0 ? chosenCount === 0 : quantity < 1 || quantity > Math.min(20, stock))}
@@ -209,6 +220,21 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
           {message} · <Link className="underline" href="/cart">عرض السلة</Link>
         </p>
       )}
+      {barVisible && !soldOut ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/25 bg-ink/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur sm:hidden">
+          <div className="flex items-center gap-3">
+            {price != null ? <p className="shrink-0 text-base font-bold text-gold-light">{price.toFixed(0)} ₪</p> : null}
+            <button
+              type="button"
+              onClick={() => readyToAdd ? add() : pickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="h-12 flex-1 rounded-full bg-gold text-sm font-bold text-ink"
+            >
+              {readyToAdd ? 'أضيفي إلى السلة' : sizeVariants.length ? 'اختاري اللون والمقاس' : 'اختاري اللون'}
+            </button>
+          </div>
+          {message ? <p role="status" className="mt-2 text-center text-xs text-gold-light">{message} · <Link className="underline" href="/cart">عرض السلة</Link></p> : null}
+        </div>
+      ) : null}
     </div>
   )
 }

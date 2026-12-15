@@ -85,7 +85,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   }
 
   return (
-    <main dir="rtl" className="min-h-dvh bg-ink text-ivory">
+    <main dir="rtl" className="min-h-dvh bg-ink pb-24 text-ivory sm:pb-0">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, '\\u003c') }} />
       <StoreHeader active={label} />
       <div className="mx-auto max-w-7xl px-5 py-6 sm:px-6">

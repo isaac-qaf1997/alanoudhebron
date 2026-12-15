@@ -56,17 +56,18 @@ const categories = [
   { title: 'فستان تطريز', value: 'فستان تطريز', image: '/categories/dress-tatreez.webp' },
   { title: 'شالات تطريز', value: 'شالات تطريز', image: '/categories/shawl-tatreez.webp' },
   { title: 'جاكيت تطريز', value: 'جاكيت تطريز', image: '/categories/jacket-tatreez.webp' },
+  { title: 'تشكيلات أخرى', value: 'تشكيلات أخرى', image: 'https://res.cloudinary.com/genxurzp/image/upload/f_auto,q_auto:good,w_640,c_limit/v1797276899/alanoud/inventory/image_8d9decf1-436c-47be-9846-f8325cf1d902.webp' },
 ]
 
 /** Arch-topped category cards; a horizontal scroller on phones, a row on desktop. */
 export function CategoryArches() {
   return (
-    <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+    <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-6 sm:overflow-visible sm:px-0 lg:grid-cols-7">
       {categories.map((category) => (
         <Link key={category.title} href={`/shop?category=${encodeURIComponent(category.value)}#products`} className="group w-[42%] shrink-0 snap-start sm:w-auto">
           <div className="relative aspect-[3/4.4] overflow-hidden rounded-t-full border border-gold/30 bg-ink-3 p-1.5 transition group-hover:border-gold">
             <div className="relative h-full overflow-hidden rounded-t-full">
-              <Image src={category.image} alt={category.title} fill sizes="(max-width: 640px) 42vw, (max-width: 1024px) 33vw, 16vw" className="object-cover object-[center_25%] transition duration-700 group-hover:scale-105" />
+              <Image src={category.image} alt={category.title} fill sizes="(max-width: 640px) 42vw, (max-width: 1024px) 25vw, 14vw" className="object-cover object-[center_25%] transition duration-700 group-hover:scale-105" />
               <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
             </div>
           </div>

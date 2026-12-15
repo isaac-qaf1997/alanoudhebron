@@ -6,4 +6,5 @@ export const STORE_NAV = [
   { label: 'فستان تطريز', href: '/shop?category=فستان تطريز#products' },
   { label: 'شالات تطريز', href: '/shop?category=شالات تطريز#products' },
   { label: 'جاكيت تطريز', href: '/shop?category=جاكيت تطريز#products' },
+  { label: 'تشكيلات أخرى', href: '/shop?category=تشكيلات أخرى#products' },
 ]

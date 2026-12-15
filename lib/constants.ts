@@ -77,6 +77,9 @@ export function courierFeeFor(
 
 /** The store's WhatsApp number in international format, without "+". */
 export const STORE_WHATSAPP_NUMBER = '970569388780'
+export const STORE_PHONE_DISPLAY = '0569388780'
+export const STORE_ADDRESS = 'الخليل – باب الزاوية – شارع الشلالة، مقابل شيك دبويه'
+export const STORE_MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('باب الزاوية شارع الشلالة الخليل')}`
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.alanoudhebron.ps').replace(/\/+$/, '')
 
 export function whatsAppLink(message?: string) {
