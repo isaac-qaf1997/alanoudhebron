@@ -8,10 +8,14 @@ import { PRODUCT_CATEGORIES, categoryLabel } from '@/lib/categories'
 
 type Product = { id: number; name: string; category: string; price: number; compareAtPrice?: number | null; imageUrl: string | null; variants: { color: string }[] }
 
+const PAGE_SIZE = 12
+
 export function ProductGrid({ products, initialCategory = '' }: { products: Product[]; initialCategory?: string }) {
   const [category, setCategory] = useState(initialCategory)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('newest')
+  // The full list makes the home page very long; show the newest pieces first and let her open the rest.
+  const [showAll, setShowAll] = useState(false)
   // Only offer categories that currently have products, so no chip leads to an empty page.
   const categories = useMemo(() => PRODUCT_CATEGORIES.filter((value) => products.some((product) => product.category === value)), [products])
   const visible = useMemo(() => {
@@ -25,6 +29,7 @@ export function ProductGrid({ products, initialCategory = '' }: { products: Prod
     return filtered
   }, [products, category, search, sort])
   const reset = () => { setCategory(''); setSearch('') }
+  const shown = showAll || category || search.trim() ? visible : visible.slice(0, PAGE_SIZE)
 
   return (
     <div>
@@ -57,14 +62,14 @@ export function ProductGrid({ products, initialCategory = '' }: { products: Prod
 
       {visible.length ? (
         <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
-          {visible.map((product) => (
+          {shown.map((product) => (
             <li key={product.id}>
               <Link href={`/products/${product.id}`} className="group block">
                 <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-gold/15 bg-ink-3 transition group-hover:border-gold/50">
                   {product.imageUrl
                     ? <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" loading="lazy" className="object-cover transition duration-700 group-hover:scale-[1.04]" />
                     : <div className="flex h-full items-center justify-center text-sm text-sand">صورة المنتج قريباً</div>}
-                  {product.compareAtPrice && product.compareAtPrice > product.price ? <span className="absolute left-2.5 top-2.5 rounded-full bg-red-600/90 px-2.5 py-1 text-[10px] font-bold text-white">خصم</span> : null}
+                  {product.compareAtPrice && product.compareAtPrice > product.price ? <span className="absolute left-2.5 top-2.5 rounded-full bg-red-600/90 px-2.5 py-1 text-[10px] font-bold text-white">خصم {Math.round((1 - product.price / product.compareAtPrice) * 100)}%</span> : null}
                   <span className="absolute right-2.5 top-2.5 rounded-full bg-ink/75 px-2.5 py-1 text-[10px] text-gold-light backdrop-blur">{categoryLabel(product.category)}</span>
                   <span className="absolute inset-x-2.5 bottom-2.5 translate-y-2 rounded-full bg-gold/95 py-2.5 text-center text-xs font-bold text-ink opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">اختاري اللون والمقاس</span>
                 </div>
@@ -82,7 +87,13 @@ export function ProductGrid({ products, initialCategory = '' }: { products: Prod
             </li>
           ))}
         </ul>
-      ) : (
+      ) : null}
+      {visible.length && shown.length < visible.length ? (
+        <div className="mt-10 text-center">
+          <button type="button" onClick={() => setShowAll(true)} className="rounded-full border border-gold px-8 py-3 text-sm font-bold text-gold-light transition hover:bg-gold hover:text-ink">شوفي كل التشكيلة ({visible.length} قطعة)</button>
+        </div>
+      ) : null}
+      {visible.length ? null : (
         <div className="rounded-3xl border border-dashed border-gold/25 px-5 py-16 text-center">
           <p className="font-display text-2xl text-ivory">{products.length ? 'ما لقينا قطع بهذا الاختيار' : 'التشكيلة الجديدة قريباً'}</p>
           <p className="mt-2 text-sm text-sand">{products.length ? 'جرّبي قسماً آخر أو كلمة بحث مختلفة.' : 'تابعينا على واتساب لتصلكِ القطع أول بأول.'}</p>
