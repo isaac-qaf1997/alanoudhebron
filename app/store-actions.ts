@@ -13,6 +13,9 @@ import { notifyNewOrder } from '@/lib/push'
 
 export type StoreOrderResult = { ok: true; orderId: number } | { ok: false; error: string }
 
+/** A problem the customer can fix (stock, size, coupon); its message is safe to show her. */
+class CheckoutError extends Error {}
+
 const clean = (v: unknown, max: number) => typeof v === 'string' ? v.trim().slice(0, max) : ''
 
 function couponDiscount(coupon: typeof coupons.$inferSelect, subtotal: number) {
@@ -136,17 +139,17 @@ export async function submitStoreOrder(input: {
         const model = modelRows.find((row) => row.id === item.modelId)
         const color = colorRows.find((row) => row.modelId === item.modelId && row.color === item.color)
         // Drafts are hidden from the shop; refuse them here too so a crafted request cannot order one.
-        if (!model || !model.isPublished || !color) throw new Error('أحد المنتجات أو الألوان لم يعد متاحاً.')
+        if (!model || !model.isPublished || !color) throw new CheckoutError('أحد المنتجات أو الألوان لم يعد متاحاً.')
         const sizes = sizeRows.filter(s => s.modelColorId === color.id)
         // Without per-size stock rows, the product's size options apply and stock stays on the colour.
         const options = sizes.length ? [] : cleanSizeOptions(model.sizeOptions)
-        if ((sizes.length || options.length) && !item.size) throw new Error(`اختاري المقاس للون ${item.color} من ${model.name}.`)
-        if (!sizes.length && !options.length && item.size) throw new Error('المقاس المحدد غير متاح لهذا اللون.')
-        if (options.length && !isSizeOption(options, item.size)) throw new Error('المقاس المحدد لم يعد متاحاً.')
+        if ((sizes.length || options.length) && !item.size) throw new CheckoutError(`اختاري المقاس للون ${item.color} من ${model.name}.`)
+        if (!sizes.length && !options.length && item.size) throw new CheckoutError('المقاس المحدد غير متاح لهذا اللون.')
+        if (options.length && !isSizeOption(options, item.size)) throw new CheckoutError('المقاس المحدد لم يعد متاحاً.')
         const size = item.size && sizes.length ? sizes.find(s => s.size === item.size) : null
-        if (item.size && sizes.length && !size) throw new Error('المقاس المحدد لم يعد متاحاً.')
+        if (item.size && sizes.length && !size) throw new CheckoutError('المقاس المحدد لم يعد متاحاً.')
         const stock = size ? size.stock : color.stock
-        if (stock !== null && stock < item.quantity) throw new Error(`المخزون غير كافٍ لـ${model.name} — ${item.color}${item.size ? ' / ' + item.size : ''}. المتوفر: ${stock}`)
+        if (stock !== null && stock < item.quantity) throw new CheckoutError(`المخزون غير كافٍ لـ${model.name} — ${item.color}${item.size ? ' / ' + item.size : ''}. المتوفر: ${stock}`)
         itemsTotal += model.price * item.quantity
         costTotal += model.cost * item.quantity
         return { modelId: model.id, modelName: model.name, color: item.color, size: item.size, quantity: item.quantity, unitPrice: model.price, unitCost: model.cost, colorId: color.id, sizeId: size?.id ?? null, stockTracked: stock !== null }
@@ -162,14 +165,14 @@ export async function submitStoreOrder(input: {
         const changed = need.size
           ? await tx.update(modelSizes).set({ stock: sql`${modelSizes.stock} - ${need.quantity}` }).where(sql`${modelSizes.id} = ${need.id} AND ${modelSizes.stock} >= ${need.quantity}`).returning({ id: modelSizes.id })
           : await tx.update(modelColors).set({ stock: sql`${modelColors.stock} - ${need.quantity}` }).where(sql`${modelColors.id} = ${need.id} AND ${modelColors.stock} >= ${need.quantity}`).returning({ id: modelColors.id })
-        if (!changed.length) throw new Error('نفدت كمية أحد المنتجات أثناء إتمام الطلب. حدّثي السلة وحاولي مجدداً.')
+        if (!changed.length) throw new CheckoutError('نفدت كمية أحد المنتجات أثناء إتمام الطلب. حدّثي السلة وحاولي مجدداً.')
       }
       const couponCode = clean(input.couponCode, 32).toUpperCase()
       let discount = 0
       if (couponCode) {
         const [coupon] = await tx.select().from(coupons).where(sql`upper(${coupons.code}) = ${couponCode}`).for('update')
         const unavailable = couponAvailability(coupon)
-        if (unavailable) throw new Error(unavailable)
+        if (unavailable) throw new CheckoutError(unavailable)
         discount = couponDiscount(coupon!, itemsTotal)
         await tx.update(coupons).set({ usedCount: sql`${coupons.usedCount} + 1` }).where(eq(coupons.id, coupon!.id))
       }
@@ -222,7 +225,9 @@ export async function submitStoreOrder(input: {
       const [existingOrder] = await db.select({ id: orders.id }).from(orders).where(eq(orders.checkoutRequestKey, key)).limit(1)
       if (existingOrder) return { ok: true, orderId: existingOrder.id }
     }
-    const message = error instanceof Error ? error.message : ''
-    return { ok: false, error: message || 'تعذر إتمام الطلب حالياً. حاولي مرة أخرى.' }
+    // Only messages written for the customer are shown; anything else (e.g. a database error) stays in the logs.
+    if (error instanceof CheckoutError) return { ok: false, error: error.message }
+    console.error('[store] checkout failed', error)
+    return { ok: false, error: 'تعذر إتمام الطلب حالياً. حاولي مرة أخرى.' }
   }
 }
