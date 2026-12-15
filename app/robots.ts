@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: [
         '/api/', '/admin', '/orders', '/inventory', '/coupons', '/ads', '/shipping', '/users',
-        '/delivery-sheet', '/staff', '/login', '/setup', '/cart', '/checkout',
+        '/delivery-sheet', '/staff', '/setup', '/cart', '/checkout',
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
