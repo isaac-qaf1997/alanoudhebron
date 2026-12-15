@@ -79,9 +79,14 @@ export function OrderCard({ order, isAdmin }: { order: OrderDisplay; isAdmin: bo
           <li key={ex.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-info/5 px-2 py-1.5 text-info">
             <span className="flex items-center gap-1.5">
               <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+              {ex.newQty > 0 ? null : 'مرتجع: '}
               {ex.returnedName} {ex.returnedColor ? `(${ex.returnedColor})` : ''}{ex.returnedSize ? ` / ${ex.returnedSize}` : ''} × {ex.returnedQty}
-              {' ← '}
-              {ex.newName} ({ex.newColor}){ex.newSize ? ` / ${ex.newSize}` : ''} × {ex.newQty}
+              {ex.newQty > 0 ? (
+                <>
+                  {' ← '}
+                  {ex.newName} ({ex.newColor}){ex.newSize ? ` / ${ex.newSize}` : ''} × {ex.newQty}
+                </>
+              ) : null}
             </span>
             <span className="tabular-nums">
               {ex.diff >= 0 ? '+' : ''}

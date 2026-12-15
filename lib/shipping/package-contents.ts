@@ -33,10 +33,13 @@ function describeAll(lines: ContentsLine[]) {
   return [...groups.values()].map((group) => describeGroup(group.name, group.color, group.lines))
 }
 
-export function buildPackageContents(items: ContentsLine[], exchanges: ContentsLine[] = []) {
+/** returns are the pieces the courier collects from the customer on an exchange. */
+export function buildPackageContents(items: ContentsLine[], exchanges: ContentsLine[] = [], returns: ContentsLine[] = []) {
   const parts = describeAll(items)
   const swaps = describeAll(exchanges)
   if (swaps.length) parts.push(`تبديل: ${swaps.join('، ')}`)
+  const collect = describeAll(returns)
+  if (collect.length) parts.push(`استلام قطع مرجعة من الزبونة: ${collect.join('، ')}`)
   return parts.join('، ')
 }
 

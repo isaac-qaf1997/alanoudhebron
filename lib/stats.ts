@@ -29,8 +29,8 @@ export function computeStats(orders: OrderFull[], couriers: CourierPublic[]) {
     if (status !== 'cancelled') cityCounts.set(order.city, (cityCounts.get(order.city) ?? 0) + 1)
 
     if (status === 'delivered') {
-      // An order with only exchange lines is a swap for an earlier sale, not a new sale.
-      if (order.exchanges.length && !order.items.length) deliveredExchange += 1
+      // An order that takes pieces back is a swap for an earlier sale, not a new sale.
+      if (order.exchanges.length) deliveredExchange += 1
       else deliveredNew += 1
       netProfit += order.total - order.costTotal - order.courierFee
       collected += order.total

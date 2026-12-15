@@ -136,9 +136,10 @@ export async function dispatchOpostShipment(orderId: number) {
   try {
     if (!order.area) throw new Error('الطلب لا يحتوي على المنطقة/الحي بشكل منفصل؛ أضيفيها قبل إرسال الشحنة.')
     const location = await resolveLocation(order.city, order.area, token)
-    const [items, exchangeItems] = await Promise.all([
+    const [items, exchangeItems, returnedItems] = await Promise.all([
       db.select({ name: orderItems.modelName, color: orderItems.color, size: orderItems.size, quantity: orderItems.quantity }).from(orderItems).where(eq(orderItems.orderId, orderId)),
       db.select({ name: orderExchanges.newName, color: orderExchanges.newColor, size: orderExchanges.newSize, quantity: orderExchanges.newQty }).from(orderExchanges).where(eq(orderExchanges.orderId, orderId)),
+      db.select({ name: orderExchanges.returnedName, color: orderExchanges.returnedColor, size: orderExchanges.returnedSize, quantity: orderExchanges.returnedQty }).from(orderExchanges).where(eq(orderExchanges.orderId, orderId)),
     ])
     const quantity = [...items, ...exchangeItems].reduce((sum, item) => sum + item.quantity, 0)
     if (quantity <= 0) throw new Error('Order has no shippable items')
@@ -155,7 +156,7 @@ export async function dispatchOpostShipment(orderId: number) {
     form.set('shipment_types[0][id]', SHIPMENT_TYPE_ID)
     form.set('quantity', String(quantity))
     // Opost shows this as the package contents; the delivery note rides along after it.
-    form.set('items_description', courierDescription(buildPackageContents(items, exchangeItems), order.notes))
+    form.set('items_description', courierDescription(buildPackageContents(items, exchangeItems, returnedItems), order.notes))
     form.set('is_cod', codAmount > 0 ? '1' : '0')
     form.set('width', process.env.OPOST_DEFAULT_WIDTH || '10')
     form.set('height', process.env.OPOST_DEFAULT_HEIGHT || '10')
