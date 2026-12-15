@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { toLatinDigits } from '@/lib/utils'
 import { whatsAppLink } from '@/lib/constants'
 import { notifyCartChange } from '@/components/store/store-header'
 import { useRouter } from 'next/navigation'
@@ -98,7 +99,7 @@ export default function CheckoutForm({ products }: { products: Product[] }) {
     <div className="space-y-5 rounded-3xl border border-[#8f6a39]/70 bg-[#1b140f] p-5 sm:p-6">
       <h1 className="text-2xl font-bold">بيانات التوصيل</h1>
       <label className="block text-sm">الاسم الكامل<input required maxLength={120} value={form.customerName} onChange={e=>update('customerName',e.target.value)} className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-[#f5e5ca]"/></label>
-      <label className="block text-sm">رقم الهاتف<input required type="tel" maxLength={30} value={form.phone} onChange={e=>update('phone',e.target.value)} className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-[#f5e5ca]"/></label>
+      <label className="block text-sm">رقم الهاتف<input required type="tel" maxLength={30} value={form.phone} onChange={e=>update('phone',toLatinDigits(e.target.value))} className="mt-2 w-full rounded-xl border border-[#765b3b] bg-[#100c09] p-3 text-[#f5e5ca]"/></label>
       <OpostLocationFields
         city={form.city}
         area={form.area}

@@ -123,7 +123,7 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
           <div className="flex flex-wrap gap-2">
             {[selected.imageUrl, ...(selected.galleryUrls ?? [])].filter((url): url is string => Boolean(url)).map((url, index) => (
               <button key={url + index} type="button" onClick={() => window.dispatchEvent(new CustomEvent(SHOW_IMAGE_EVENT, { detail: { url } }))} aria-label={`كبّري صورة لون ${selected.color} رقم ${index + 1}`} className="overflow-hidden rounded-xl border border-gold/30 transition hover:border-gold focus-visible:border-gold">
-                <img src={url} alt={`لون ${selected.color} - صورة ${index + 1}`} loading="lazy" className="size-20 object-cover" />
+                <img src={url.replace(',w_900,', ',w_240,')} alt={`لون ${selected.color} - صورة ${index + 1}`} loading="lazy" className="size-20 object-cover" />
               </button>
             ))}
           </div>

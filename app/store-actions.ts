@@ -4,6 +4,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { headers } from 'next/headers'
 import { after } from 'next/server'
+import { toLatinDigits } from '@/lib/utils'
 import { db } from '@/lib/db'
 import { coupons, couriers, modelColors, modelSizes, models, orderItems, orders } from '@/lib/db/schema'
 import { cleanSizeOptions, isSizeOption } from '@/lib/size-options'
@@ -61,7 +62,7 @@ export async function submitStoreOrder(input: {
 }): Promise<StoreOrderResult> {
   try {
     const customerName = clean(input.customerName, 120)
-    const phone = clean(input.phone, 30)
+    const phone = toLatinDigits(clean(input.phone, 30))
     const city = clean(input.city, 80)
     const area = clean(input.area, 100)
     const address = clean(input.address, 300)

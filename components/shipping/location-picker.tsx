@@ -35,6 +35,8 @@ export function LocationPicker({ title, placeholder, value, options, onSelect, o
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [mounted, setMounted] = useState(false)
+  // The part of the screen the phone keyboard leaves visible; the sheet sits inside it so the results stay above the keyboard.
+  const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
   useEffect(() => setMounted(true), [])
@@ -46,6 +48,16 @@ export function LocationPicker({ title, placeholder, value, options, onSelect, o
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', onKey)
     return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', onKey) }
+  }, [open])
+
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!open || !vv) return
+    const update = () => setViewport({ top: vv.offsetTop, height: vv.height })
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update); setViewport(null) }
   }, [open])
 
   const visible = useMemo(() => {
@@ -81,13 +93,13 @@ export function LocationPicker({ title, placeholder, value, options, onSelect, o
       {/* Keeps native "required" validation working for the visible button. */}
       <input tabIndex={-1} aria-hidden="true" required={required} value={value} onChange={() => undefined} className="pointer-events-none absolute h-0 w-0 opacity-0" />
       {open && mounted ? createPortal(
-        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 sm:items-center" onClick={close} dir="rtl">
+        <div className="fixed inset-x-0 top-0 z-[100] flex h-dvh items-end justify-center bg-black/60 sm:items-center" style={viewport ? { top: viewport.top, height: viewport.height } : undefined} onClick={close} dir="rtl">
           <div
             role="dialog"
             aria-modal="true"
             aria-label={title}
             onClick={(event) => event.stopPropagation()}
-            className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white text-[#24170d] shadow-2xl sm:rounded-3xl"
+            className="flex max-h-[85%] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white text-[#24170d] shadow-2xl sm:rounded-3xl"
           >
             <div className="flex items-center justify-between px-5 pb-3 pt-5">
               <h2 className="text-lg font-bold">{title}</h2>

@@ -2,6 +2,7 @@
 
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
+import { toLatinDigits } from '@/lib/utils'
 import { authorizeRole, type CurrentUser } from '@/lib/auth/session'
 import { db } from '@/lib/db'
 import { adjustOrderStock, InventoryError } from '@/lib/inventory'
@@ -416,7 +417,7 @@ function courierValues(input: CourierInput) {
   const apiEnabled = input.apiEnabled ?? false
   return {
     name,
-    phone: text(input.phone, 40) || null,
+    phone: toLatinDigits(text(input.phone, 40)) || null,
     feeWestBank: amount(input.feeWestBank),
     feeJerusalem: amount(input.feeJerusalem),
     feeArea67: amount(input.feeArea67),
@@ -490,7 +491,7 @@ export type OrderInput = {
 export async function createOrder(input: OrderInput) {
   return run(async () => {
     const customerName = text(input.customerName)
-    const phone = text(input.phone, 30)
+    const phone = toLatinDigits(text(input.phone, 30))
     const city = text(input.city, 80)
     const area = text(input.area, 100)
     const region = text(input.region, 20)
