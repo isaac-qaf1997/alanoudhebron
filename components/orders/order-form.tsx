@@ -2,7 +2,7 @@
 
 import { toLatinDigits } from '@/lib/utils'
 import { cloudinaryImageUrl } from '@/lib/images'
-import { ArrowLeftRight, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Minus, Plus, Trash2 } from 'lucide-react'
 import { useId, useState, useTransition } from 'react'
 import { createOrder } from '@/app/actions'
 import { Button } from '@/components/ui/button'
@@ -15,10 +15,12 @@ import { formatMoney } from '@/lib/format'
 import { buildPackageContents } from '@/lib/shipping/package-contents'
 import type { ModelWithColors } from '@/lib/queries'
 
-type ItemLine = { key: number; modelId: string; color: string; size: string; quantity: number }
+// One line per model and colour. A colour with sizes keeps a count per size (e.g. 38×2, 42×1),
+// so the same model is never entered twice; quantity is used only when there are no sizes.
+type ItemLine = { key: number; modelId: string; color: string; sizes: Record<string, number>; quantity: number }
 
 let lineKey = 0
-const newItem = (): ItemLine => ({ key: ++lineKey, modelId: '', color: '', size: '', quantity: 1 })
+const newItem = (): ItemLine => ({ key: ++lineKey, modelId: '', color: '', sizes: {}, quantity: 1 })
 
 const emptyCustomer = {
   customerName: '',
@@ -84,8 +86,15 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   )
   const priceOf = (id: string) => modelById(id)?.price ?? 0
 
-  const itemsTotal = items.reduce((s, i) => s + priceOf(i.modelId) * i.quantity, 0)
-  const returnsTotal = returns.reduce((s, r) => s + priceOf(r.modelId) * r.quantity, 0)
+  const hasSizes = (line: ItemLine) => Boolean(colorOf(modelById(line.modelId), line.color)?.sizes.length)
+  // The order lines a form line stands for: one per chosen size, or one line without a size.
+  const expand = (line: ItemLine) =>
+    hasSizes(line)
+      ? Object.entries(line.sizes).filter(([, n]) => n > 0).map(([size, quantity]) => ({ modelId: line.modelId, color: line.color, size, quantity }))
+      : [{ modelId: line.modelId, color: line.color, size: '', quantity: line.quantity }]
+  const qtyOf = (line: ItemLine) => expand(line).reduce((sum, l) => sum + l.quantity, 0)
+  const itemsTotal = items.reduce((s, i) => s + priceOf(i.modelId) * qtyOf(i), 0)
+  const returnsTotal = returns.reduce((s, r) => s + priceOf(r.modelId) * qtyOf(r), 0)
   const exchangeDiff = -returnsTotal
   const shipping = customer.region ? REGIONS[customer.region].fee : 0
   const discountableSubtotal = itemsTotal + Math.max(0, exchangeDiff)
@@ -95,9 +104,9 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
 
   const lineOf = (modelId: string, color: string, size: string, quantity: number) => ({ name: modelById(modelId)?.name ?? '', color, size, quantity })
   const packageContents = buildPackageContents(
-    items.filter((i) => i.modelId).map((i) => lineOf(i.modelId, i.color, i.size, i.quantity)),
+    items.filter((i) => i.modelId).flatMap(expand).map((l) => lineOf(l.modelId, l.color, l.size, l.quantity)),
     [],
-    returns.filter((r) => r.modelId).map((r) => lineOf(r.modelId, r.color, r.size, r.quantity)),
+    returns.filter((r) => r.modelId).flatMap(expand).map((l) => lineOf(l.modelId, l.color, l.size, l.quantity)),
   )
 
   const set = <K extends keyof typeof customer>(key: K, value: (typeof customer)[K]) =>
@@ -124,6 +133,11 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
       setMessage({ type: 'error', text: 'اختاري اللون لكل موديل' })
       return
     }
+    const noSize = [...filledItems, ...filledReturns].find((l) => qtyOf(l) === 0)
+    if (noSize) {
+      setMessage({ type: 'error', text: `اختاري المقاسات لـ ${modelById(noSize.modelId)?.name ?? 'الموديل'} (${noSize.color})` })
+      return
+    }
     if (filledReturns.length && !filledItems.length) {
       setMessage({ type: 'error', text: 'أضيفي القطع الجديدة اللي بدها إياها الزبونة بقسم المنتجات' })
       return
@@ -134,8 +148,8 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
         discount: appliedDiscount,
         region: customer.region,
         courierId: customer.courierId ? Number(customer.courierId) : null,
-        items: filledItems.map((i) => ({ modelId: Number(i.modelId), color: i.color, size: i.size || undefined, quantity: i.quantity })),
-        returns: filledReturns.map((r) => ({ modelId: Number(r.modelId), color: r.color, size: r.size || undefined, quantity: r.quantity })),
+        items: filledItems.flatMap(expand).map((i) => ({ modelId: Number(i.modelId), color: i.color, size: i.size || undefined, quantity: i.quantity })),
+        returns: filledReturns.flatMap(expand).map((r) => ({ modelId: Number(r.modelId), color: r.color, size: r.size || undefined, quantity: r.quantity })),
       })
       if (result.ok) {
         setCustomer(freshCustomer())
@@ -253,13 +267,13 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                     </Button>
                   ) : null}
                 </div>
-                {modelPicker('اختيار الموديل', 'اختاري الموديل — اضغطي للبحث', item.modelId, (id) => updateItem(item.key, { modelId: id, color: '', size: '' }))}
+                {modelPicker('اختيار الموديل', 'اختاري الموديل — اضغطي للبحث', item.modelId, (id) => updateItem(item.key, { modelId: id, color: '', sizes: {} }))}
                 <div className="grid grid-cols-[1fr_96px] gap-2">
                   <Select
                     aria-label="اللون"
                     value={item.color}
                     disabled={!model}
-                    onChange={(e) => updateItem(item.key, { color: e.target.value, size: '' })}
+                    onChange={(e) => updateItem(item.key, { color: e.target.value, sizes: {} })}
                   >
                     <option value="">اللون</option>
                     {model?.colors.map((c) => (
@@ -268,16 +282,20 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                       </option>
                     ))}
                   </Select>
-                  <Input
-                    aria-label="الكمية"
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={item.quantity}
-                    onChange={(e) => updateItem(item.key, { quantity: Math.max(1, Number(e.target.value) || 1) })}
-                  />
+                  {selectedColor?.sizes?.length ? (
+                    <QtyTotal value={qtyOf(item)} />
+                  ) : (
+                    <Input
+                      aria-label="الكمية"
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={item.quantity}
+                      onChange={(e) => updateItem(item.key, { quantity: Math.max(1, Number(e.target.value) || 1) })}
+                    />
+                  )}
                 </div>
-                {selectedColor?.sizes?.length ? <Select aria-label="المقاس" value={item.size} onChange={(e) => updateItem(item.key, { size: e.target.value })}><option value="">اختاري المقاس</option>{selectedColor.sizes.map((s) => <option key={s.id} value={s.size} disabled={s.stock === 0}>{s.size}{s.stock === null ? '' : ' (' + s.stock + ' متوفر)'}</option>)}</Select> : null}
+                {selectedColor?.sizes?.length ? <SizeCounts sizes={selectedColor.sizes} counts={item.sizes} showStock onChange={(sizes) => updateItem(item.key, { sizes })} /> : null}
                 {productImage ? <ProductImagePreview src={productImage} label={`${model?.name ?? ''} — ${item.color}`} /> : null}
               </div>
             )
@@ -311,13 +329,13 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
-                {modelPicker('الموديل المُرجع', 'اختاري الموديل المُرجع', ret.modelId, (id) => updateReturn(ret.key, { modelId: id, color: '', size: '' }))}
+                {modelPicker('الموديل المُرجع', 'اختاري الموديل المُرجع', ret.modelId, (id) => updateReturn(ret.key, { modelId: id, color: '', sizes: {} }))}
                 <div className="grid grid-cols-[1fr_96px] gap-2">
                   <Select
                     aria-label="لون القطعة المُرجعة"
                     value={ret.color}
                     disabled={!model}
-                    onChange={(e) => updateReturn(ret.key, { color: e.target.value, size: '' })}
+                    onChange={(e) => updateReturn(ret.key, { color: e.target.value, sizes: {} })}
                   >
                     <option value="">اللون</option>
                     {model?.colors.map((c) => (
@@ -326,18 +344,22 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                       </option>
                     ))}
                   </Select>
-                  <Input
-                    aria-label="كمية القطع المُرجعة"
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={ret.quantity}
-                    onChange={(e) => updateReturn(ret.key, { quantity: Math.max(1, Number(e.target.value) || 1) })}
-                  />
+                  {selectedColor?.sizes?.length ? (
+                    <QtyTotal value={qtyOf(ret)} />
+                  ) : (
+                    <Input
+                      aria-label="كمية القطع المُرجعة"
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={ret.quantity}
+                      onChange={(e) => updateReturn(ret.key, { quantity: Math.max(1, Number(e.target.value) || 1) })}
+                    />
+                  )}
                 </div>
-                {selectedColor?.sizes?.length ? <Select aria-label="مقاس القطعة المُرجعة" value={ret.size} onChange={(e) => updateReturn(ret.key, { size: e.target.value })}><option value="">اختاري المقاس المُرجع</option>{selectedColor.sizes.map((s) => <option key={s.id} value={s.size}>{s.size}</option>)}</Select> : null}
+                {selectedColor?.sizes?.length ? <SizeCounts sizes={selectedColor.sizes} counts={ret.sizes} label="المرجع" onChange={(sizes) => updateReturn(ret.key, { sizes })} /> : null}
                 {productImage ? <ProductImagePreview src={productImage} label={`${model?.name ?? ''} — ${ret.color}`} /> : null}
-                {model ? <p className="text-xs">ينقص من الطلب: <span className="font-semibold text-destructive">− {formatMoney(model.price * ret.quantity)}</span></p> : null}
+                {model ? <p className="text-xs">ينقص من الطلب: <span className="font-semibold text-destructive">− {formatMoney(model.price * qtyOf(ret))}</span></p> : null}
               </div>
             )
           })}
@@ -435,6 +457,65 @@ function ProductImagePreview({ src, label }: { src: string; label: string }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={cloudinaryImageUrl(src, 160) ?? src} alt={label} loading="lazy" decoding="async" className="size-14 rounded-md object-cover" />
       <span className="text-xs text-muted-foreground">صورة المنتج المختار</span>
+    </div>
+  )
+}
+
+function QtyTotal({ value }: { value: number }) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-muted/20 text-center leading-tight">
+      <span className="text-[10px] text-muted-foreground">العدد</span>
+      <span className="font-semibold tabular-nums">{value}</span>
+    </div>
+  )
+}
+
+/** Every size of the colour with − / + buttons, so one line holds e.g. 38×2 and 42×1. */
+function SizeCounts({
+  sizes,
+  counts,
+  onChange,
+  showStock = false,
+  label = '',
+}: {
+  sizes: { id: number; size: string; stock: number | null }[]
+  counts: Record<string, number>
+  onChange: (counts: Record<string, number>) => void
+  showStock?: boolean
+  label?: string
+}) {
+  const change = (size: string, delta: number) => {
+    const next = Math.max(0, Math.min(500, (counts[size] ?? 0) + delta))
+    onChange({ ...counts, [size]: next })
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs text-muted-foreground">المقاسات {label} — اضغطي + على كل مقاس بعدد القطع</p>
+      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+        {sizes.map((s) => {
+          const n = counts[s.size] ?? 0
+          const soldOut = showStock && s.stock !== null && s.stock <= 0
+          const atStock = showStock && s.stock !== null && n >= s.stock
+          return (
+            <div
+              key={s.size}
+              className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 ${n > 0 ? 'border-primary bg-primary/10' : 'border-border'} ${soldOut ? 'opacity-40' : ''}`}
+            >
+              <span className="text-sm font-semibold tabular-nums">{s.size}</span>
+              {showStock && s.stock !== null ? <span className="text-[10px] text-muted-foreground">{s.stock} متوفر</span> : null}
+              <div className="flex items-center gap-1">
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={`نقص مقاس ${s.size}`} disabled={n === 0} onClick={() => change(s.size, -1)}>
+                  <Minus className="size-3.5" />
+                </Button>
+                <span className="w-5 text-center tabular-nums" aria-label={`عدد مقاس ${s.size}`}>{n}</span>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={`زيد مقاس ${s.size}`} disabled={soldOut || atStock} onClick={() => change(s.size, 1)}>
+                  <Plus className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
