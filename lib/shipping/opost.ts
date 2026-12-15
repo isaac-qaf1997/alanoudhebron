@@ -156,7 +156,13 @@ export async function dispatchOpostShipment(orderId: number) {
     form.set('shipment_types[0][id]', SHIPMENT_TYPE_ID)
     form.set('quantity', String(quantity))
     // Opost shows this as the package contents; the delivery note rides along after it.
-    form.set('items_description', courierDescription(buildPackageContents(items, exchangeItems, returnedItems), order.notes))
+    form.set('items_description', courierDescription(buildPackageContents(items, exchangeItems), order.notes))
+    // Exchange: Opost's "يوجد تبديل" switch and its "ملاحظات الإرجاع" field list the pieces the driver collects.
+    const returnNotes = buildPackageContents(returnedItems)
+    if (returnNotes) {
+      form.set('has_return', '1')
+      form.set('return_notes', returnNotes.length > 480 ? `${returnNotes.slice(0, 479)}…` : returnNotes)
+    }
     form.set('is_cod', codAmount > 0 ? '1' : '0')
     form.set('width', process.env.OPOST_DEFAULT_WIDTH || '10')
     form.set('height', process.env.OPOST_DEFAULT_HEIGHT || '10')
