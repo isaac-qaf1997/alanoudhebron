@@ -30,6 +30,7 @@ export function StoreFooter() {
           <ul className="mt-4 space-y-3 text-sm">
             <li><Link href="/policies" className="transition hover:text-gold-light">سياسة التبديل والإرجاع</Link></li>
             <li><Link href="/policies" className="transition hover:text-gold-light">رسوم ومدة التوصيل</Link></li>
+            <li><Link href="/policies#privacy" className="transition hover:text-gold-light">سياسة الخصوصية</Link></li>
             <li><Link href="/cart" className="transition hover:text-gold-light">سلة التسوق</Link></li>
           </ul>
         </div>
