@@ -7,8 +7,8 @@ export type OrderDisplay = Pick<
   | 'shippedAt' | 'deliveredAt' | 'createdAt' | 'total'
   | 'syncError' | 'courierName' | 'carrierStatusLabel' | 'carrierStatusUpdatedAt' | 'carrierTrackingNumber' | 'carrierShipmentId' | 'shippingError'
 > & {
-  items: Pick<OrderFull['items'][number], 'id' | 'modelName' | 'color' | 'size' | 'quantity' | 'unitPrice'>[]
-  exchanges: Pick<OrderFull['exchanges'][number], 'id' | 'returnedName' | 'returnedColor' | 'returnedSize' | 'returnedQty' | 'newName' | 'newColor' | 'newSize' | 'newQty' | 'diff'>[]
+  items: Pick<OrderFull['items'][number], 'id' | 'modelId' | 'modelName' | 'color' | 'size' | 'quantity' | 'unitPrice'>[]
+  exchanges: Pick<OrderFull['exchanges'][number], 'id' | 'returnedModelId' | 'newModelId' | 'returnedName' | 'returnedColor' | 'returnedSize' | 'returnedQty' | 'newName' | 'newColor' | 'newSize' | 'newQty' | 'diff'>[]
 }
 
 export function toOrderDisplay(order: OrderFull): OrderDisplay {
@@ -25,7 +25,7 @@ export function toOrderDisplay(order: OrderFull): OrderDisplay {
     carrierTrackingNumber: order.carrierTrackingNumber,
     carrierShipmentId: order.carrierShipmentId,
     shippingError: order.shippingError,
-    items: order.items.map(({ id, modelName, color, size, quantity, unitPrice }) => ({ id, modelName, color, size, quantity, unitPrice })),
-    exchanges: order.exchanges.map(({ id, returnedName, returnedColor, returnedSize, returnedQty, newName, newColor, newSize, newQty, diff }) => ({ id, returnedName, returnedColor, returnedSize, returnedQty, newName, newColor, newSize, newQty, diff })),
+    items: order.items.map(({ id, modelId, modelName, color, size, quantity, unitPrice }) => ({ id, modelId, modelName, color, size, quantity, unitPrice })),
+    exchanges: order.exchanges.map(({ id, returnedModelId, newModelId, returnedName, returnedColor, returnedSize, returnedQty, newName, newColor, newSize, newQty, diff }) => ({ id, returnedModelId, newModelId, returnedName, returnedColor, returnedSize, returnedQty, newName, newColor, newSize, newQty, diff })),
   }
 }

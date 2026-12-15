@@ -5,7 +5,8 @@ import { revalidatePath } from 'next/cache'
 import { toLatinDigits } from '@/lib/utils'
 import { authorizeRole, type CurrentUser } from '@/lib/auth/session'
 import { db } from '@/lib/db'
-import { adjustOrderStock, InventoryError } from '@/lib/inventory'
+import { adjustOrderStock, InventoryError, type Tx } from '@/lib/inventory'
+import { buildPackageContents } from '@/lib/shipping/package-contents'
 import { isProductCategory } from '@/lib/categories'
 import { parseSizeOptions, cleanSizeOptions, isSizeOption } from '@/lib/size-options'
 import {
@@ -491,6 +492,158 @@ export type OrderInput = {
   }[]
 }
 
+type ParsedLines = ReturnType<typeof parseOrderLines>
+
+/** Validates the product, exchange and returned-piece lines of an order form. */
+function parseOrderLines(input: Pick<OrderInput, 'items' | 'exchanges' | 'returns'>) {
+  const items = (input.items ?? []).map((i) => ({
+    modelId: id(i.modelId),
+    color: text(i.color, 60),
+    size: text(i.size, 40) || null,
+    quantity: qty(i.quantity),
+  }))
+  const exchanges = (input.exchanges ?? []).map((e) => ({
+    returnedModelId: id(e.returnedModelId),
+    returnedColor: text(e.returnedColor, 60),
+    returnedSize: text(e.returnedSize, 40) || null,
+    returnedQty: qty(e.returnedQty),
+    newModelId: id(e.newModelId),
+    newColor: text(e.newColor, 60),
+    newSize: text(e.newSize, 40) || null,
+    newQty: qty(e.newQty),
+  }))
+  const returns = (input.returns ?? []).map((r) => ({
+    modelId: id(r.modelId),
+    color: text(r.color, 60),
+    size: text(r.size, 40) || null,
+    quantity: qty(r.quantity),
+  }))
+  if (items.length + exchanges.length === 0) throw new UserError('أضيفي منتجاً واحداً على الأقل')
+  if (items.length > 50 || exchanges.length > 20 || returns.length > 50) throw new UserError('عدد الأسطر كبير جداً')
+
+  const totalQty =
+    items.reduce((s, i) => s + i.quantity, 0) + exchanges.reduce((s, e) => s + e.newQty, 0)
+  if (totalQty > MAX_QTY) throw new UserError(`الحد الأقصى ${MAX_QTY} قطعة في الطلب الواحد`)
+  return { items, exchanges, returns }
+}
+
+/**
+ * Prices every line from the stored products, checks each colour/size, and moves the stock:
+ * new pieces are deducted, returned pieces go back. Must run inside the order's transaction.
+ */
+async function priceAndReserveLines(tx: Tx, items: ParsedLines['items'], exchanges: ParsedLines['exchanges'], returns: ParsedLines['returns']) {
+  const modelIds = [
+    ...new Set([
+      ...items.map((i) => i.modelId),
+      ...exchanges.flatMap((e) => [e.returnedModelId, e.newModelId]),
+      ...returns.map((r) => r.modelId),
+    ]),
+  ]
+  // Keep transaction queries sequential on the same PostgreSQL client.
+  const modelRows = await tx.select().from(models).where(inArray(models.id, modelIds))
+  const colorRows = await tx.select().from(modelColors).where(inArray(modelColors.modelId, modelIds)).for('update')
+  const sizeRows = await tx.select().from(modelSizes).where(inArray(modelSizes.modelColorId, colorRows.map((c) => c.id))).for('update')
+
+  const getModel = (mid: number) => {
+    const model = modelRows.find((m) => m.id === mid)
+    if (!model) throw new UserError('أحد الموديلات غير موجود')
+    return model
+  }
+  const getVariant = (mid: number, colorName: string, sizeName: string | null, required: boolean) => {
+    const color = colorRows.find((c) => c.modelId === mid && c.color === colorName)
+    if (!color && required) throw new UserError(`اللون "${colorName || '—'}" غير متوفر لموديل ${getModel(mid).name}`)
+    if (!color) return null
+    const sizes = sizeRows.filter((s) => s.modelColorId === color.id)
+    // Without per-size stock rows, the product's size options apply and stock stays on the colour.
+    const options = sizes.length ? [] : cleanSizeOptions(getModel(mid).sizeOptions)
+    if ((sizes.length || options.length) && !sizeName) throw new UserError(`اختاري المقاس للون ${color.color} من ${getModel(mid).name}`)
+    if (!sizes.length && !options.length && sizeName) throw new UserError(`هذا اللون لا يحتوي على مقاسات: ${getModel(mid).name} — ${color.color}`)
+    if (options.length && !isSizeOption(options, sizeName)) throw new UserError('المقاس المحدد غير موجود لهذا الموديل')
+    const size = sizeName && sizes.length ? sizes.find((s) => s.size === sizeName) : null
+    if (sizeName && sizes.length && !size) throw new UserError('المقاس المحدد غير موجود لهذا اللون')
+    return { color, size }
+  }
+
+  const stockNeeds = new Map<string, { kind: 'color' | 'size'; id: number; needed: number }>()
+  const addNeed = (variant: NonNullable<ReturnType<typeof getVariant>>, delta: number) => {
+    if (variant.size) {
+      if (variant.size.stock === null) return
+      const key = `s:${variant.size.id}`
+      const current = stockNeeds.get(key)
+      stockNeeds.set(key, { kind: 'size', id: variant.size.id, needed: (current?.needed ?? 0) + delta })
+    } else if (variant.color.stock !== null) {
+      const key = `c:${variant.color.id}`
+      const current = stockNeeds.get(key)
+      stockNeeds.set(key, { kind: 'color', id: variant.color.id, needed: (current?.needed ?? 0) + delta })
+    }
+  }
+
+  let itemsTotal = 0
+  let costTotal = 0
+  const itemRows = items.map((item) => {
+    const model = getModel(item.modelId)
+    const variant = getVariant(item.modelId, item.color, item.size, true)!
+    addNeed(variant, item.quantity)
+    itemsTotal += model.price * item.quantity
+    costTotal += model.cost * item.quantity
+    return { modelId: model.id, modelName: model.name, color: item.color, size: item.size, quantity: item.quantity, unitPrice: model.price, unitCost: model.cost }
+  })
+
+  let exchangeDiff = 0
+  const exchangeRows: Omit<typeof orderExchanges.$inferInsert, 'orderId'>[] = exchanges.map((ex) => {
+    const returned = getModel(ex.returnedModelId)
+    const replacement = getModel(ex.newModelId)
+    const newVariant = getVariant(ex.newModelId, ex.newColor, ex.newSize, true)!
+    addNeed(newVariant, ex.newQty)
+    const returnedVariant = getVariant(ex.returnedModelId, ex.returnedColor, ex.returnedSize, true)!
+    addNeed(returnedVariant, -ex.returnedQty)
+    const diff = replacement.price * ex.newQty - returned.price * ex.returnedQty
+    exchangeDiff += diff
+    costTotal += replacement.cost * ex.newQty - returned.cost * ex.returnedQty
+    return {
+      returnedModelId: returned.id, returnedName: returned.name, returnedColor: ex.returnedColor || null,
+      returnedSize: ex.returnedSize, returnedQty: ex.returnedQty, returnedPrice: returned.price, returnedCost: returned.cost,
+      newModelId: replacement.id, newName: replacement.name, newColor: ex.newColor, newSize: ex.newSize,
+      newQty: ex.newQty, newPrice: replacement.price, newCost: replacement.cost, diff,
+    }
+  })
+  // A returned piece on its own: it goes back to stock and its value comes off the order.
+  // The new pieces are ordinary items, so the row keeps no "new" side.
+  for (const ret of returns) {
+    const returned = getModel(ret.modelId)
+    addNeed(getVariant(ret.modelId, ret.color, ret.size, true)!, -ret.quantity)
+    const diff = -returned.price * ret.quantity
+    exchangeDiff += diff
+    costTotal -= returned.cost * ret.quantity
+    exchangeRows.push({
+      returnedModelId: returned.id, returnedName: returned.name, returnedColor: ret.color || null,
+      returnedSize: ret.size, returnedQty: ret.quantity, returnedPrice: returned.price, returnedCost: returned.cost,
+      newModelId: null, newName: '', newColor: null, newSize: null,
+      newQty: 0, newPrice: 0, newCost: 0, diff,
+    })
+  }
+
+  for (const need of stockNeeds.values()) {
+    if (need.needed <= 0) continue
+    const row = need.kind === 'size' ? sizeRows.find((s) => s.id === need.id)! : colorRows.find((c) => c.id === need.id)!
+    if ((row.stock ?? 0) < need.needed) {
+      const colorId = need.kind === 'size' ? sizeRows.find((s) => s.id === need.id)!.modelColorId : need.id
+      const parentColor = colorRows.find((c) => c.id === colorId)!
+      const model = getModel(parentColor.modelId)
+      throw new UserError(`المخزون غير كافٍ: ${model.name} (${parentColor.color}) — المتوفر ${row.stock ?? 0}`)
+    }
+  }
+  for (const need of stockNeeds.values()) {
+    if (!need.needed) continue
+    if (need.kind === 'size') {
+      await tx.update(modelSizes).set({ stock: sql`${modelSizes.stock} - ${need.needed}` }).where(eq(modelSizes.id, need.id))
+    } else {
+      await tx.update(modelColors).set({ stock: sql`${modelColors.stock} - ${need.needed}` }).where(eq(modelColors.id, need.id))
+    }
+  }
+  return { itemRows, exchangeRows, itemsTotal, costTotal, exchangeDiff }
+}
+
 export async function createOrder(input: OrderInput) {
   return run(async () => {
     const customerName = text(input.customerName)
@@ -506,34 +659,7 @@ export async function createOrder(input: OrderInput) {
     if (!area) throw new UserError('المنطقة/الحي مطلوب')
     if (!isRegion(region)) throw new UserError('اختاري منطقة التوصيل')
 
-    const items = (input.items ?? []).map((i) => ({
-      modelId: id(i.modelId),
-      color: text(i.color, 60),
-      size: text(i.size, 40) || null,
-      quantity: qty(i.quantity),
-    }))
-    const exchanges = (input.exchanges ?? []).map((e) => ({
-      returnedModelId: id(e.returnedModelId),
-      returnedColor: text(e.returnedColor, 60),
-      returnedSize: text(e.returnedSize, 40) || null,
-      returnedQty: qty(e.returnedQty),
-      newModelId: id(e.newModelId),
-      newColor: text(e.newColor, 60),
-      newSize: text(e.newSize, 40) || null,
-      newQty: qty(e.newQty),
-    }))
-    const returns = (input.returns ?? []).map((r) => ({
-      modelId: id(r.modelId),
-      color: text(r.color, 60),
-      size: text(r.size, 40) || null,
-      quantity: qty(r.quantity),
-    }))
-    if (items.length + exchanges.length === 0) throw new UserError('أضيفي منتجاً واحداً على الأقل')
-    if (items.length > 50 || exchanges.length > 20 || returns.length > 50) throw new UserError('عدد الأسطر كبير جداً')
-
-    const totalQty =
-      items.reduce((s, i) => s + i.quantity, 0) + exchanges.reduce((s, e) => s + e.newQty, 0)
-    if (totalQty > MAX_QTY) throw new UserError(`الحد الأقصى ${MAX_QTY} قطعة في الطلب الواحد`)
+    const { items, exchanges, returns } = parseOrderLines(input)
 
     const courierId = input.courierId ? id(input.courierId) : null
     const discount = amount(input.discount ?? 0)
@@ -541,118 +667,10 @@ export async function createOrder(input: OrderInput) {
     let shouldAutoDispatch = false
 
     await db.transaction(async (tx) => {
-      const modelIds = [
-        ...new Set([
-          ...items.map((i) => i.modelId),
-          ...exchanges.flatMap((e) => [e.returnedModelId, e.newModelId]),
-          ...returns.map((r) => r.modelId),
-        ]),
-      ]
-      // Keep transaction queries sequential on the same PostgreSQL client.
-      const modelRows = await tx.select().from(models).where(inArray(models.id, modelIds))
-      const colorRows = await tx.select().from(modelColors).where(inArray(modelColors.modelId, modelIds)).for('update')
-      const sizeRows = await tx.select().from(modelSizes).where(inArray(modelSizes.modelColorId, colorRows.map((c) => c.id))).for('update')
+      const { itemRows, exchangeRows, itemsTotal, costTotal, exchangeDiff } = await priceAndReserveLines(tx, items, exchanges, returns)
       const courierRows = courierId ? await tx.select().from(couriers).where(eq(couriers.id, courierId)) : []
       if (courierId && courierRows.length === 0) throw new UserError('شركة التوصيل غير موجودة')
       shouldAutoDispatch = Boolean(courierRows[0]?.active && courierRows[0]?.apiEnabled && courierRows[0]?.sendOnOrderCreate)
-
-      const getModel = (mid: number) => {
-        const model = modelRows.find((m) => m.id === mid)
-        if (!model) throw new UserError('أحد الموديلات غير موجود')
-        return model
-      }
-      const getVariant = (mid: number, colorName: string, sizeName: string | null, required: boolean) => {
-        const color = colorRows.find((c) => c.modelId === mid && c.color === colorName)
-        if (!color && required) throw new UserError(`اللون "${colorName || '—'}" غير متوفر لموديل ${getModel(mid).name}`)
-        if (!color) return null
-        const sizes = sizeRows.filter((s) => s.modelColorId === color.id)
-        // Without per-size stock rows, the product's size options apply and stock stays on the colour.
-        const options = sizes.length ? [] : cleanSizeOptions(getModel(mid).sizeOptions)
-        if ((sizes.length || options.length) && !sizeName) throw new UserError(`اختاري المقاس للون ${color.color} من ${getModel(mid).name}`)
-        if (!sizes.length && !options.length && sizeName) throw new UserError(`هذا اللون لا يحتوي على مقاسات: ${getModel(mid).name} — ${color.color}`)
-        if (options.length && !isSizeOption(options, sizeName)) throw new UserError('المقاس المحدد غير موجود لهذا الموديل')
-        const size = sizeName && sizes.length ? sizes.find((s) => s.size === sizeName) : null
-        if (sizeName && sizes.length && !size) throw new UserError('المقاس المحدد غير موجود لهذا اللون')
-        return { color, size }
-      }
-
-      const stockNeeds = new Map<string, { kind: 'color' | 'size'; id: number; needed: number }>()
-      const addNeed = (variant: NonNullable<ReturnType<typeof getVariant>>, delta: number) => {
-        if (variant.size) {
-          if (variant.size.stock === null) return
-          const key = `s:${variant.size.id}`
-          const current = stockNeeds.get(key)
-          stockNeeds.set(key, { kind: 'size', id: variant.size.id, needed: (current?.needed ?? 0) + delta })
-        } else if (variant.color.stock !== null) {
-          const key = `c:${variant.color.id}`
-          const current = stockNeeds.get(key)
-          stockNeeds.set(key, { kind: 'color', id: variant.color.id, needed: (current?.needed ?? 0) + delta })
-        }
-      }
-
-      let itemsTotal = 0
-      let costTotal = 0
-      const itemRows = items.map((item) => {
-        const model = getModel(item.modelId)
-        const variant = getVariant(item.modelId, item.color, item.size, true)!
-        addNeed(variant, item.quantity)
-        itemsTotal += model.price * item.quantity
-        costTotal += model.cost * item.quantity
-        return { modelId: model.id, modelName: model.name, color: item.color, size: item.size, quantity: item.quantity, unitPrice: model.price, unitCost: model.cost }
-      })
-
-      let exchangeDiff = 0
-      const exchangeRows: Omit<typeof orderExchanges.$inferInsert, 'orderId'>[] = exchanges.map((ex) => {
-        const returned = getModel(ex.returnedModelId)
-        const replacement = getModel(ex.newModelId)
-        const newVariant = getVariant(ex.newModelId, ex.newColor, ex.newSize, true)!
-        addNeed(newVariant, ex.newQty)
-        const returnedVariant = getVariant(ex.returnedModelId, ex.returnedColor, ex.returnedSize, true)!
-        addNeed(returnedVariant, -ex.returnedQty)
-        const diff = replacement.price * ex.newQty - returned.price * ex.returnedQty
-        exchangeDiff += diff
-        costTotal += replacement.cost * ex.newQty - returned.cost * ex.returnedQty
-        return {
-          returnedModelId: returned.id, returnedName: returned.name, returnedColor: ex.returnedColor || null,
-          returnedSize: ex.returnedSize, returnedQty: ex.returnedQty, returnedPrice: returned.price, returnedCost: returned.cost,
-          newModelId: replacement.id, newName: replacement.name, newColor: ex.newColor, newSize: ex.newSize,
-          newQty: ex.newQty, newPrice: replacement.price, newCost: replacement.cost, diff,
-        }
-      })
-      // A returned piece on its own: it goes back to stock and its value comes off the order.
-      // The new pieces are ordinary items, so the row keeps no "new" side.
-      for (const ret of returns) {
-        const returned = getModel(ret.modelId)
-        addNeed(getVariant(ret.modelId, ret.color, ret.size, true)!, -ret.quantity)
-        const diff = -returned.price * ret.quantity
-        exchangeDiff += diff
-        costTotal -= returned.cost * ret.quantity
-        exchangeRows.push({
-          returnedModelId: returned.id, returnedName: returned.name, returnedColor: ret.color || null,
-          returnedSize: ret.size, returnedQty: ret.quantity, returnedPrice: returned.price, returnedCost: returned.cost,
-          newModelId: null, newName: '', newColor: null, newSize: null,
-          newQty: 0, newPrice: 0, newCost: 0, diff,
-        })
-      }
-
-      for (const need of stockNeeds.values()) {
-        if (need.needed <= 0) continue
-        const row = need.kind === 'size' ? sizeRows.find((s) => s.id === need.id)! : colorRows.find((c) => c.id === need.id)!
-        if ((row.stock ?? 0) < need.needed) {
-          const colorId = need.kind === 'size' ? sizeRows.find((s) => s.id === need.id)!.modelColorId : need.id
-          const parentColor = colorRows.find((c) => c.id === colorId)!
-          const model = getModel(parentColor.modelId)
-          throw new UserError(`المخزون غير كافٍ: ${model.name} (${parentColor.color}) — المتوفر ${row.stock ?? 0}`)
-        }
-      }
-      for (const need of stockNeeds.values()) {
-        if (!need.needed) continue
-        if (need.kind === 'size') {
-          await tx.update(modelSizes).set({ stock: sql`${modelSizes.stock} - ${need.needed}` }).where(eq(modelSizes.id, need.id))
-        } else {
-          await tx.update(modelColors).set({ stock: sql`${modelColors.stock} - ${need.needed}` }).where(eq(modelColors.id, need.id))
-        }
-      }
 
       const shippingFee = REGIONS[region].fee
       const discountableSubtotal = itemsTotal + Math.max(0, exchangeDiff)
@@ -692,6 +710,52 @@ export async function createOrder(input: OrderInput) {
       const { dispatchShipment } = await import('@/lib/shipping/dispatch')
       await dispatchShipment(createdOrderId)
     }
+  }, 'staff')
+}
+
+/**
+ * Replaces the pieces of an order that is still being prepared (new pieces, returned pieces, discount).
+ * The old lines go back to stock first, then the new ones are priced and reserved like a new order.
+ * Opost has no API to change a shipment, so for an order already sent the warning holds the text
+ * to copy into the shipment there.
+ */
+export async function updateOrderItems(
+  orderId: number,
+  input: Pick<OrderInput, 'items' | 'returns' | 'discount'>,
+) {
+  return run(async () => {
+    const oid = id(orderId)
+    const { items, exchanges, returns } = parseOrderLines({ items: input.items, returns: input.returns, exchanges: [] })
+    const discountInput = amount(input.discount ?? 0)
+    let warning: string | undefined
+    await db.transaction(async (tx) => {
+      const [current] = await tx.select().from(orders).where(eq(orders.id, oid)).for('update')
+      if (!current) throw new UserError('الطلب غير موجود')
+      if (current.status !== 'preparing') throw new UserError('بنقدر نعدّل قطع الطلب بس وهو "قيد التجهيز". بعد ما يطلع للتوصيل ما بتتعدّل.')
+      await adjustOrderStock(tx, oid, 1)
+      await tx.delete(orderItems).where(eq(orderItems.orderId, oid))
+      await tx.delete(orderExchanges).where(eq(orderExchanges.orderId, oid))
+      const { itemRows, exchangeRows, itemsTotal, costTotal, exchangeDiff } = await priceAndReserveLines(tx, items, exchanges, returns)
+      const discountableSubtotal = itemsTotal + Math.max(0, exchangeDiff)
+      if (discountInput > discountableSubtotal) throw new UserError('الخصم لا يمكن أن يتجاوز قيمة المنتجات، ولا يشمل رسوم التوصيل')
+      const total = Math.max(Math.max(itemsTotal + current.shippingFee + exchangeDiff, 0) - discountInput, 0)
+      await tx.update(orders).set({ itemsTotal, exchangeDiff, costTotal, discount: discountInput, total }).where(eq(orders.id, oid))
+      if (itemRows.length) await tx.insert(orderItems).values(itemRows.map((r) => ({ ...r, orderId: oid })))
+      if (exchangeRows.length) await tx.insert(orderExchanges).values(exchangeRows.map((r) => ({ ...r, orderId: oid })))
+      if (current.externalShipmentId) {
+        const contents = buildPackageContents(itemRows.map((r) => ({ name: r.modelName, color: r.color, size: r.size, quantity: r.quantity })))
+        const returned = buildPackageContents(exchangeRows.map((r) => ({ name: r.returnedName, color: r.returnedColor, size: r.returnedSize, quantity: r.returnedQty })))
+        const pieces = itemRows.reduce((sum, r) => sum + r.quantity, 0)
+        warning = [
+          `انحفظ التعديل ✓ — بس الطرد مبعوث لأوبتموس (شحنة ${current.externalShipmentId})، عدّليه عندهم بإيدك:`,
+          `• وصف المحتوى: ${contents}`,
+          `• العدد: ${pieces}`,
+          `• مبلغ التحصيل: ${Math.max(total - current.amountPaid, 0)}`,
+          returned ? `• يوجد تبديل ✓ — ملاحظات الإرجاع: ${returned}` : '• بدون تبديل',
+        ].join('\n')
+      }
+    })
+    return warning
   }, 'staff')
 }
 

@@ -3,8 +3,8 @@
 import { toLatinDigits } from '@/lib/utils'
 import { cloudinaryImageUrl } from '@/lib/images'
 import { ArrowLeftRight, Minus, Plus, Trash2 } from 'lucide-react'
-import { useId, useState, useTransition } from 'react'
-import { createOrder } from '@/app/actions'
+import { useEffect, useId, useRef, useState, useTransition } from 'react'
+import { createOrder, updateOrderItems } from '@/app/actions'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/field'
 import { Panel } from '@/components/ui/panel'
@@ -14,6 +14,7 @@ import { LocationPicker, type PickerOption } from '@/components/shipping/locatio
 import { formatMoney } from '@/lib/format'
 import { buildPackageContents } from '@/lib/shipping/package-contents'
 import type { ModelWithColors } from '@/lib/queries'
+import type { OrderDisplay } from '@/lib/order-display'
 
 // One line per model and colour. A colour with sizes keeps a count per size (e.g. 38×2, 42×1),
 // so the same model is never entered twice; quantity is used only when there are no sizes.
@@ -44,7 +45,34 @@ function colorStockLabel(c: { stock: number | null; sizes: { stock: number | nul
   return c.stock === null ? 'المخزون غير متابع' : c.stock + ' متوفر'
 }
 
-export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 'cost'>[]; couriers: { id: number; name: string }[] }) {
+type FlatLine = { modelId: number | null; color: string | null; size: string | null; quantity: number }
+
+/** Turns saved order lines back into form lines: one per model and colour, with a count per size. */
+function groupLines(lines: FlatLine[]): ItemLine[] {
+  const grouped = new Map<string, ItemLine>()
+  for (const line of lines) {
+    if (!line.modelId || line.quantity <= 0) continue
+    const key = `${line.modelId}\u0000${line.color ?? ''}`
+    const current = grouped.get(key) ?? { key: ++lineKey, modelId: String(line.modelId), color: line.color ?? '', sizes: {}, quantity: 0 }
+    if (line.size) current.sizes = { ...current.sizes, [line.size]: (current.sizes[line.size] ?? 0) + line.quantity }
+    current.quantity += line.quantity
+    grouped.set(key, current)
+  }
+  return [...grouped.values()]
+}
+
+export function OrderForm({
+  models,
+  couriers,
+  editOrder = null,
+  onEditDone,
+}: {
+  models: Omit<ModelWithColors, 'cost'>[]
+  couriers: { id: number; name: string }[]
+  /** When set, the form edits this order's pieces instead of creating a new order. */
+  editOrder?: OrderDisplay | null
+  onEditDone?: () => void
+}) {
   const uid = useId()
   const [pending, startTransition] = useTransition()
   // Optimus (Opost) is the store's usual courier, so new orders start with it selected.
@@ -56,6 +84,28 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   const [returns, setReturns] = useState<ItemLine[]>([])
   const [discount, setDiscount] = useState(0)
   const [message, setMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const isEditing = Boolean(editOrder)
+
+  // Opening an order for editing fills the form with its current pieces.
+  useEffect(() => {
+    if (!editOrder) return
+    setItems(groupLines([
+      ...editOrder.items,
+      ...editOrder.exchanges.map((x) => ({ modelId: x.newModelId, color: x.newColor, size: x.newSize, quantity: x.newQty })),
+    ]))
+    setReturns(groupLines(editOrder.exchanges.map((x) => ({ modelId: x.returnedModelId, color: x.returnedColor, size: x.returnedSize, quantity: x.returnedQty }))))
+    setDiscount(editOrder.discount)
+    setMessage(null)
+    panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [editOrder])
+
+  function leaveEdit() {
+    setItems([newItem()])
+    setReturns([])
+    setDiscount(0)
+    onEditDone?.()
+  }
 
   const modelById = (id: string) => models.find((m) => String(m.id) === id)
   // A colour without its own size rows offers the product's size options, sharing the colour's stock.
@@ -96,7 +146,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   const itemsTotal = items.reduce((s, i) => s + priceOf(i.modelId) * qtyOf(i), 0)
   const returnsTotal = returns.reduce((s, r) => s + priceOf(r.modelId) * qtyOf(r), 0)
   const exchangeDiff = -returnsTotal
-  const shipping = customer.region ? REGIONS[customer.region].fee : 0
+  const shipping = editOrder ? editOrder.shippingFee : customer.region ? REGIONS[customer.region].fee : 0
   const discountableSubtotal = itemsTotal + Math.max(0, exchangeDiff)
   const subtotal = Math.max(itemsTotal + shipping + exchangeDiff, 0)
   const appliedDiscount = Math.min(discount, discountableSubtotal)
@@ -142,14 +192,28 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
       setMessage({ type: 'error', text: 'أضيفي القطع الجديدة اللي بدها إياها الزبونة بقسم المنتجات' })
       return
     }
+    const itemLines = filledItems.flatMap(expand).map((i) => ({ modelId: Number(i.modelId), color: i.color, size: i.size || undefined, quantity: i.quantity }))
+    const returnLines = filledReturns.flatMap(expand).map((r) => ({ modelId: Number(r.modelId), color: r.color, size: r.size || undefined, quantity: r.quantity }))
+    if (editOrder) {
+      startTransition(async () => {
+        const result = await updateOrderItems(editOrder.id, { items: itemLines, returns: returnLines, discount: appliedDiscount })
+        if (result.ok) {
+          setMessage({ type: 'success', text: result.warning ?? `انحفظ تعديل الطلب #${editOrder.id} والمخزون اتعدّل ✓` })
+          leaveEdit()
+        } else {
+          setMessage({ type: 'error', text: result.error })
+        }
+      })
+      return
+    }
     startTransition(async () => {
       const result = await createOrder({
         ...customer,
         discount: appliedDiscount,
         region: customer.region,
         courierId: customer.courierId ? Number(customer.courierId) : null,
-        items: filledItems.flatMap(expand).map((i) => ({ modelId: Number(i.modelId), color: i.color, size: i.size || undefined, quantity: i.quantity })),
-        returns: filledReturns.flatMap(expand).map((r) => ({ modelId: Number(r.modelId), color: r.color, size: r.size || undefined, quantity: r.quantity })),
+        items: itemLines,
+        returns: returnLines,
       })
       if (result.ok) {
         setCustomer(freshCustomer())
@@ -164,14 +228,19 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
   }
 
   return (
-    <Panel title="طلب جديد" description="يُخصم المخزون تلقائياً عند الحفظ" className="lg:sticky lg:top-4">
+    <div ref={panelRef} className="scroll-mt-4 lg:sticky lg:top-4">
+    <Panel
+      title={editOrder ? `تعديل الطلب #${editOrder.id} — ${editOrder.customerName}` : 'طلب جديد'}
+      description={editOrder ? 'عدّلي القطع الجديدة والمرجعة؛ المخزون والمبلغ بيتعدّلوا لحالهم' : 'يُخصم المخزون تلقائياً عند الحفظ'}
+      className={editOrder ? 'ring-2 ring-primary/60' : undefined}
+    >
       {models.length === 0 ? (
         <p className="mb-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
           أضيفي موديلاً من صفحة المخزون أولاً لتتمكني من إنشاء الطلبات.
         </p>
       ) : null}
       <form onSubmit={submit} className="flex flex-col gap-5">
-        <fieldset className="flex flex-col gap-3">
+        <fieldset className="flex flex-col gap-3" disabled={isEditing} hidden={isEditing}>
           <legend className="mb-2 text-sm font-semibold text-primary">بيانات المستلم</legend>
           <Field label="اسم المستلم" htmlFor={`${uid}-name`}>
             <Input
@@ -370,12 +439,12 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
         </fieldset>
 
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 text-sm font-semibold text-primary">ملاحظات للتوصيل / محتوى الطرد</legend>
+          <legend className="mb-2 text-sm font-semibold text-primary">{isEditing ? 'محتوى الطرد بعد التعديل' : 'ملاحظات للتوصيل / محتوى الطرد'}</legend>
           <div className="rounded-xl border border-border bg-background/40 p-3 text-sm">
             <p className="mb-1 text-xs text-muted-foreground">محتوى الطرد (يُكتب تلقائياً من المنتجات)</p>
             <p data-testid="package-contents" className="leading-relaxed">{packageContents || '— اختاري المنتجات —'}</p>
           </div>
-          <Field label="ملاحظة إضافية لشركة التوصيل (اختياري)" htmlFor={`${uid}-notes`}>
+          {isEditing ? null : <Field label="ملاحظة إضافية لشركة التوصيل (اختياري)" htmlFor={`${uid}-notes`}>
             <Textarea
               id={`${uid}-notes`}
               rows={2}
@@ -383,7 +452,7 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
               value={customer.notes}
               onChange={(e) => set('notes', e.target.value)}
             />
-          </Field>
+          </Field>}
         </fieldset>
 
         <Field label="خصم على الطلب (شيكل)" htmlFor={`${uid}-discount`}>
@@ -437,15 +506,26 @@ export function OrderForm({ models, couriers }: { models: Omit<ModelWithColors, 
                 : 'rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success'
             }
           >
-            {message.text}
+            <span className="whitespace-pre-line">{message.text}</span>
+            {message.type === 'success' && message.text.includes('أوبتموس') ? (
+              <Button type="button" variant="outline" size="sm" className="mt-2 flex" onClick={() => navigator.clipboard?.writeText(message.text)}>
+                نسخ النص
+              </Button>
+            ) : null}
           </p>
         ) : null}
 
         <Button type="submit" size="lg" disabled={pending || models.length === 0}>
-          {pending ? 'جارٍ الحفظ...' : 'إنشاء الطلب'}
+          {pending ? 'جارٍ الحفظ...' : isEditing ? 'حفظ التعديل' : 'إنشاء الطلب'}
         </Button>
+        {isEditing ? (
+          <Button type="button" variant="ghost" onClick={() => { setMessage(null); leaveEdit() }} disabled={pending}>
+            إلغاء التعديل
+          </Button>
+        ) : null}
       </form>
     </Panel>
+    </div>
   )
 }
 

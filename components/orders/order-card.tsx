@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeftRight, MapPin, Phone, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, MapPin, Pencil, Phone, Trash2 } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { deleteOrder, updateOrderStatus } from '@/app/actions'
 import { RegionBadge, StatusBadge } from '@/components/status-badge'
@@ -11,7 +11,16 @@ import { formatDateTime, formatMoney } from '@/lib/format'
 import type { OrderDisplay } from '@/lib/order-display'
 import { cn } from '@/lib/utils'
 
-export function OrderCard({ order, isAdmin }: { order: OrderDisplay; isAdmin: boolean }) {
+/** Pieces can be edited only before the order leaves the shop, and only while every line still points to a product. */
+function canEditPieces(order: OrderDisplay) {
+  return (
+    order.status === 'preparing' &&
+    order.items.every((i) => i.modelId != null) &&
+    order.exchanges.every((x) => x.returnedModelId != null && (x.newQty === 0 || x.newModelId != null))
+  )
+}
+
+export function OrderCard({ order, isAdmin, onEdit }: { order: OrderDisplay; isAdmin: boolean; onEdit?: (order: OrderDisplay) => void }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -137,6 +146,12 @@ export function OrderCard({ order, isAdmin }: { order: OrderDisplay; isAdmin: bo
               </option>
             ))}
           </Select>
+          {onEdit && canEditPieces(order) ? (
+            <Button variant="outline" size="sm" onClick={() => onEdit(order)} disabled={pending} aria-label={`تعديل قطع الطلب ${order.id}`}>
+              <Pencil className="size-4" />
+              تعديل القطع
+            </Button>
+          ) : null}
           {isAdmin ? (
             <Button variant="ghost" size="icon" onClick={remove} disabled={pending} aria-label={`حذف الطلب ${order.id}`}>
               <Trash2 className="size-4 text-destructive" />
