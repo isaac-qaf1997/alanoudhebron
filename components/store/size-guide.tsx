@@ -125,7 +125,7 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
           </div>
 
           <ul className="space-y-1 text-xs leading-6 text-sand">
-            <li>• كل القياسات بالسنتيمتر، وهي قياس الثوب نفسه.</li>
+            <li>• كل القياسات بالسنتيمتر.</li>
             <li>• طول الثوب {SIZE_GUIDE_LENGTH} سم، وطول الكم {SIZE_GUIDE_SLEEVE} سم.</li>
             <li>• محتارة بين مقاسين؟ راسلينا على واتساب ومنساعدك.</li>
           </ul>
