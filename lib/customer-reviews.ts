@@ -9,7 +9,7 @@ export type CustomerReview = { shot: ReviewShot; before?: ReviewShot; via: 'وا
 
 export const CUSTOMER_REVIEWS: CustomerReview[] = [
   { shot: { src: '/reviews/r01.webp', width: 720, height: 338, text: 'وصلني الثوب كتير كتير حلو صراحه انصدمت انو حلو هالقد وقماشته تقيله ❤️' }, via: 'واتساب', before: { src: '/reviews/r01-before.webp', width: 720, height: 150, text: 'انا عندي رعب من الاونلاين عشان القماشه ان شاء الله يطلع حلو' } },
-  { shot: { src: '/reviews/r02.webp', width: 720, height: 414, text: 'يسلمو كثير عالمصداقية، الثوب وصلني بيجنن، لقماشة واللون نفسو، شكراً جد يا ريت كل الصفحات هيك تكون صادقة، رح اعتمدكم ❤️' }, via: 'واتساب' },
+  { shot: { src: '/reviews/r02.webp', width: 720, height: 279, text: 'يسلمو كثير عالمصداقية، الثوب وصلني بيجنن، لقماشة واللون نفسو، رح اعتمدكم ❤️' }, via: 'واتساب' },
   { shot: { src: '/reviews/r03.webp', width: 720, height: 559, text: 'وصل الثوب و القياس ممتاز، ما اروع التواب، حكي للكل عنكم، اول مرة اشتري من الضفة اون لاين و اتوفقت' }, via: 'واتساب' },
   { shot: { src: '/reviews/r04.webp', width: 720, height: 575, text: 'يسلمو وصلني زي الي ع الصوره واحلى تغليف وترتيب وسرعه توصيل' }, via: 'مسنجر' },
   { shot: { src: '/reviews/r05.webp', width: 720, height: 262, text: 'شكرا كتير انا كنت خايفه صراحة بس طلع رهيب على اللبس، الله يباركلكم' }, via: 'واتساب' },
