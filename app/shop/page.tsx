@@ -7,6 +7,7 @@ import { ProductGrid } from '@/components/store/product-grid'
 import { CategoryArches, StorefrontHero } from '@/components/store/storefront-hero'
 import { StoreHeader } from '@/components/store/store-header'
 import { StoreFooter } from '@/components/store/store-footer'
+import { CustomerReviews } from '@/components/store/customer-reviews'
 import { SectionHeading, TatreezEmblem } from '@/components/store/tatreez'
 
 export const metadata = {
@@ -55,6 +56,8 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <SectionHeading eyebrow="وصل حديثاً" title="أحدث القطع" subtitle="اختاري القطعة، ثم اللون والمقاس، واطلبيها من المتجر أو عبر واتساب." />
         <ProductGrid key={category} products={available.map(({ id, name, category, price, compareAtPrice, imageUrl, variants }) => ({ id, name, category, price, compareAtPrice, imageUrl, variants: variants.map((variant) => ({ color: variant.color })) }))} initialCategory={category} />
       </section>
+
+      <CustomerReviews />
 
       <section className="mx-auto mt-20 max-w-7xl px-5 sm:px-6">
         <div className="relative overflow-hidden rounded-[28px] border border-gold/20 bg-ink-2 px-6 py-12 sm:px-12 sm:py-16">
