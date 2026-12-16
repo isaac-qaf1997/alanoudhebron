@@ -14,6 +14,11 @@ const nextConfig = {
     return [{ source: '/:path*', headers: securityHeaders }]
   },
   images: {
+    // Photos are resized by Cloudinary (lib/image-loader.ts), not by Vercel's optimizer.
+    loader: 'custom',
+    loaderFile: './lib/image-loader.ts',
+    deviceSizes: [640, 828, 1080, 1200, 1920],
+    imageSizes: [96, 256, 384],
     remotePatterns: [
       { protocol: 'https', hostname: 'res.cloudinary.com' },
     ],
