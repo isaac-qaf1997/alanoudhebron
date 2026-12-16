@@ -97,11 +97,14 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
             ))}
           </div>
 
+          <p className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-center text-sm font-semibold text-gold-light">
+            المقاسات بالجدول بالنمر الأوروبية من 38 لـ 52، وتحت كل وحدة النمرة والحرف والخليجي المقابل إلها
+          </p>
           <div className="overflow-hidden rounded-2xl border border-gold/25">
             <table className="w-full text-center text-sm tabular-nums">
               <thead className="bg-gold text-ink">
                 <tr>
-                  <th scope="col" className="px-1 py-2.5 font-bold">المقاس</th>
+                  <th scope="col" className="px-1 py-2.5 font-bold">المقاس<span className="block text-[10px] font-medium opacity-75">أوروبي</span></th>
                   <th scope="col" className="px-1 py-2.5 font-bold">عرض الصدر<span className="block text-[10px] font-medium opacity-75">طريقة ١</span></th>
                   <th scope="col" className="px-1 py-2.5 font-bold">محيط الصدر<span className="block text-[10px] font-medium opacity-75">طريقة ٢</span></th>
                   <th scope="col" className="px-1 py-2.5 font-bold">محيط الورك</th>
@@ -125,7 +128,6 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
 
           <ul className="space-y-1 text-xs leading-6 text-sand">
             <li>• كل القياسات بالسنتيمتر، وهي قياس الثوب نفسه.</li>
-            <li>• المقاسات بالجدول أوروبية، وتحت كل مقاس النمرة والحرف والمقاس الخليجي المقابل إله.</li>
             <li>• طول الثوب {SIZE_GUIDE_LENGTH} سم، وطول الكم {SIZE_GUIDE_SLEEVE} سم.</li>
             <li>• محتارة بين مقاسين؟ راسلينا على واتساب ومنساعدك.</li>
           </ul>
