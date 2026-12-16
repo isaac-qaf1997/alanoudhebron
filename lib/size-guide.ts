@@ -15,7 +15,7 @@ export const SIZE_GUIDE: SizeGuideRow[] = [
   { gulf: '54', number: '5', letter: '2XL', european: '46', chestFlat: '57', chest: 114, hip: 128 },
   { gulf: '56', number: '6', letter: '3XL', european: '48', chestFlat: '62', chest: 124, hip: 134 },
   { gulf: '58', number: '7', letter: '4XL', european: '50', chestFlat: '67', chest: 134, hip: 148 },
-  { gulf: '60', number: '8', letter: '5XL', european: '52', chestFlat: '72.5', chest: 145, hip: 156 },
+  { gulf: '60', number: '8', letter: '5XL', european: '52', chestFlat: '72', chest: 144, hip: 156 },
 ]
 
 /** The full guide, European 38 to 52, for products the guide applies to; none for the others. */
