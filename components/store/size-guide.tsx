@@ -2,7 +2,7 @@
 
 import { Ruler, X } from 'lucide-react'
 import { useRef } from 'react'
-import { SIZE_GUIDE_LENGTH, SIZE_GUIDE_SLEEVE, type SIZE_GUIDE } from '@/lib/size-guide'
+import { SIZE_GUIDE_LENGTH, SIZE_GUIDE_SLEEVE, type sizeGuideRows } from '@/lib/size-guide'
 
 /** An embroidered thobe laid flat, measured straight across from armpit to armpit. */
 function FlatThobeDrawing() {
@@ -45,7 +45,7 @@ function BodyTapeDrawing() {
 }
 
 /** A size-guide button that opens the guide as a sheet from the bottom of the screen. */
-export function SizeGuide({ rows }: { rows: typeof SIZE_GUIDE }) {
+export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   if (!rows.length) return null
   const close = () => dialogRef.current?.close()
@@ -109,8 +109,11 @@ export function SizeGuide({ rows }: { rows: typeof SIZE_GUIDE }) {
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.size} className="odd:bg-white/[0.03] even:bg-white/[0.08]">
-                    <th scope="row" className="py-2.5 text-base font-bold text-gold-light">{row.size}</th>
+                  <tr key={row.gulf} className="odd:bg-white/[0.03] even:bg-white/[0.08]">
+                    <th scope="row" className="py-2 leading-tight">
+                      <span className="block text-base font-bold text-gold-light">{row.label}</span>
+                      <span className="block text-[10px] font-normal text-sand" dir="ltr">{[row.gulf, row.number, row.letter, row.european].filter((name) => name !== row.label).join(' · ')}</span>
+                    </th>
                     <td className="py-2.5">{row.chestFlat}</td>
                     <td className="py-2.5">{row.chest}</td>
                     <td className="py-2.5">{row.hip}</td>
@@ -122,6 +125,7 @@ export function SizeGuide({ rows }: { rows: typeof SIZE_GUIDE }) {
 
           <ul className="space-y-1 text-xs leading-6 text-sand">
             <li>• كل القياسات بالسنتيمتر، وهي قياس الثوب نفسه.</li>
+            <li>• تحت كل مقاس أسماؤه الثانية: خليجي · نمرة · حرف · أوروبي.</li>
             <li>• طول الثوب {SIZE_GUIDE_LENGTH} سم، وطول الكم {SIZE_GUIDE_SLEEVE} سم.</li>
             <li>• محتارة بين مقاسين؟ راسلينا على واتساب ومنساعدك.</li>
           </ul>
