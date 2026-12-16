@@ -20,19 +20,8 @@ export const SIZE_GUIDE: SizeGuideRow[] = [
   { gulf: '60', number: '8', letter: '5XL', european: '52', chestFlat: '72.5', chest: 145, hip: 156 },
 ]
 
-/** Finds the row a size label names. Two-digit numbers are Gulf sizes, single digits are size numbers. */
-function rowFor(label: string) {
-  const value = label.trim().toUpperCase().replace(/^صفر$/, '0').replace(/^XXL$/, '2XL')
-  return SIZE_GUIDE.find((row) => row.gulf === value || row.number === value || row.letter === value)
-}
-
-/** The guide rows for a product's sizes, labelled the way the product names them, or none when the guide does not apply. */
+/** The full guide, European 38 to 52, for products the guide applies to; none for the others. */
 export function sizeGuideRows(category: string, sizes: string[]) {
-  if (!SIZE_GUIDE_CATEGORIES.includes(category)) return []
-  const rows: (SizeGuideRow & { label: string })[] = []
-  for (const size of new Set(sizes.map((s) => s.trim()))) {
-    const row = rowFor(size)
-    if (row && !rows.some((r) => r.gulf === row.gulf)) rows.push({ ...row, label: size })
-  }
-  return rows.sort((a, b) => Number(a.number) - Number(b.number))
+  if (!SIZE_GUIDE_CATEGORIES.includes(category) || sizes.length === 0) return []
+  return SIZE_GUIDE.filter((row) => Number(row.european) >= 38)
 }
