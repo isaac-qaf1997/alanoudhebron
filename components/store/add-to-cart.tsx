@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { notifyCartChange } from '@/components/store/store-header'
 import { trackPixel } from '@/lib/meta-pixel'
@@ -11,7 +11,7 @@ type SizeVariant = { size: string; stock: number | null }
 type ColorVariant = { color: string; stock: number | null; soldOut?: boolean; imageUrl: string | null; galleryUrls: string[]; sizes: SizeVariant[]; sharedSizeStock?: boolean }
 type CartLine = { modelId: number; color: string; size?: string; quantity: number }
 
-export default function AddToCart({ modelId, colors, name, price }: { modelId: number; colors: ColorVariant[]; name?: string; price?: number }) {
+export default function AddToCart({ modelId, colors, name, price, sizeGuide }: { modelId: number; colors: ColorVariant[]; name?: string; price?: number; sizeGuide?: ReactNode }) {
   const [color, setColor] = useState(colors.find((variant) => !variant.soldOut)?.color || colors[0]?.color || '')
   const [selectedSizes, setSelectedSizes] = useState<Record<string, number>>({})
   const [quantity, setQuantity] = useState(1)
@@ -161,6 +161,7 @@ export default function AddToCart({ modelId, colors, name, price }: { modelId: n
               )
             })}
           </div>
+          {sizeGuide}
           {chosenCount > 0 ? (
             <div className="space-y-2">
               {Object.entries(selectedSizes).map(([size, amount]) => {
