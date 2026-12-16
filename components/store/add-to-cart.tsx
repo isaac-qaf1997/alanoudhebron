@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { notifyCartChange } from '@/components/store/store-header'
 import { trackPixel } from '@/lib/meta-pixel'
-import { SHOW_IMAGE_EVENT } from '@/components/store/product-gallery'
+import { PRELOAD_IMAGES_EVENT, SHOW_IMAGE_EVENT } from '@/components/store/product-gallery'
 
 const KEY = 'alanoud-cart-v1'
 type SizeVariant = { size: string; stock: number | null }
@@ -28,6 +28,14 @@ export default function AddToCart({ modelId, colors, name, price, sizeGuide }: {
     return () => observer.disconnect()
   }, [])
   const selected = colors.find((variant) => variant.color === color)
+  const colourPhotos = selected ? [selected.imageUrl, ...(selected.galleryUrls ?? [])].filter((url): url is string => Boolean(url)) : []
+  const colourPhotosKey = colourPhotos.join('|')
+  useEffect(() => {
+    // Let the page finish loading first, then fetch this colour's big photos so a tap shows them at once.
+    const urls = colourPhotosKey ? colourPhotosKey.split('|') : []
+    const timer = window.setTimeout(() => window.dispatchEvent(new CustomEvent(PRELOAD_IMAGES_EVENT, { detail: { urls } })), 800)
+    return () => window.clearTimeout(timer)
+  }, [colourPhotosKey])
   const sizeVariants = selected?.sizes ?? []
   const availableSizes = sizeVariants.filter((variant) => variant.stock === null || variant.stock > 0)
   const trackedStock = selected?.stock
@@ -131,7 +139,7 @@ export default function AddToCart({ modelId, colors, name, price, sizeGuide }: {
         <div className="space-y-2">
           <p className="text-sm font-semibold text-ivory">صور لون {selected.color}</p>
           <div className="flex flex-wrap gap-2">
-            {[selected.imageUrl, ...(selected.galleryUrls ?? [])].filter((url): url is string => Boolean(url)).map((url, index) => (
+            {colourPhotos.map((url, index) => (
               <button key={url + index} type="button" onClick={() => window.dispatchEvent(new CustomEvent(SHOW_IMAGE_EVENT, { detail: { url } }))} aria-label={`كبّري صورة لون ${selected.color} رقم ${index + 1}`} className="overflow-hidden rounded-xl border border-gold/30 transition hover:border-gold focus-visible:border-gold">
                 <img src={url.replace(',w_900,', ',w_240,')} alt={`لون ${selected.color} - صورة ${index + 1}`} loading="lazy" className="size-20 object-cover" />
               </button>
