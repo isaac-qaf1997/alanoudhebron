@@ -107,7 +107,6 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
                   <th scope="col" className="px-1 py-2.5 font-bold">المقاس<span className="block text-[10px] font-medium opacity-75">أوروبي</span></th>
                   <th scope="col" className="px-1 py-2.5 font-bold">عرض الصدر<span className="block text-[10px] font-medium opacity-75">طريقة ١</span></th>
                   <th scope="col" className="px-1 py-2.5 font-bold">محيط الصدر<span className="block text-[10px] font-medium opacity-75">طريقة ٢</span></th>
-                  <th scope="col" className="px-1 py-2.5 font-bold">محيط الورك</th>
                 </tr>
               </thead>
               <tbody>
@@ -119,7 +118,6 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
                     </th>
                     <td className="py-2.5">{row.chestFlat}</td>
                     <td className="py-2.5">{row.chest}</td>
-                    <td className="py-2.5">{row.hip}</td>
                   </tr>
                 ))}
               </tbody>
