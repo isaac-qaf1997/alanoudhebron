@@ -82,7 +82,7 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
           <div className="grid grid-cols-2 gap-3">
             {[
               { n: '١', title: 'عرض الصدر', sub: 'من ثوب عندك', text: 'جيبي ثوب بيجي عليكِ مزبوط، افرديه على سطح مستوي، وقيسي بخط مستقيم من تحت الإبط للإبط.', drawing: <FlatThobeDrawing /> },
-              { n: '٢', title: 'محيط الصدر', sub: 'على جسمك', text: 'لفّي المتر حول أعرض نقطة بالصدر بدون شد، واختاري المقاس اللي أكبر من قياسك بشوي.', drawing: <BodyTapeDrawing /> },
+              { n: '٢', title: 'محيط الصدر', sub: 'على جسمك', text: 'لفّي المتر حول أعرض نقطة بالصدر بدون شد، وقارني الرقم مع عمود «محيط الصدر».', drawing: <BodyTapeDrawing /> },
             ].map((way) => (
               <figure key={way.n} className="rounded-2xl border border-gold/20 bg-ink-2 p-3">
                 <div className="flex items-center gap-2">
