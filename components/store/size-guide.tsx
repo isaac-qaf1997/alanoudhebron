@@ -111,8 +111,8 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
                 {rows.map((row) => (
                   <tr key={row.gulf} className="odd:bg-white/[0.03] even:bg-white/[0.08]">
                     <th scope="row" className="py-2 leading-tight">
-                      <span className="block text-base font-bold text-gold-light">{row.label}</span>
-                      <span className="block text-[10px] font-normal text-sand" dir="ltr">{[row.gulf, row.number, row.letter, row.european].filter((name) => name !== row.label).join(' · ')}</span>
+                      <span className="block text-base font-bold text-gold-light">{row.european}</span>
+                      <span className="block text-[10px] font-normal text-sand">بالموقع {row.label} · {row.letter}</span>
                     </th>
                     <td className="py-2.5">{row.chestFlat}</td>
                     <td className="py-2.5">{row.chest}</td>
@@ -125,7 +125,7 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
 
           <ul className="space-y-1 text-xs leading-6 text-sand">
             <li>• كل القياسات بالسنتيمتر، وهي قياس الثوب نفسه.</li>
-            <li>• تحت كل مقاس أسماؤه الثانية: خليجي · نمرة · حرف · أوروبي.</li>
+            <li>• المقاس الكبير بالجدول أوروبي، وتحته الرقم اللي بتختاريه بالموقع.</li>
             <li>• طول الثوب {SIZE_GUIDE_LENGTH} سم، وطول الكم {SIZE_GUIDE_SLEEVE} سم.</li>
             <li>• محتارة بين مقاسين؟ راسلينا على واتساب ومنساعدك.</li>
           </ul>
