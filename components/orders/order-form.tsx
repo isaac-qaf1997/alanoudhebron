@@ -564,15 +564,28 @@ function SizeCounts({
   showStock?: boolean
   label?: string
 }) {
+  const [customSize, setCustomSize] = useState('')
+  // Sizes from the product's list (negative ids) can be joined by a size typed by hand;
+  // colours with their own per-size stock cannot.
+  const allowCustom = sizes.length > 0 && sizes.every((s) => s.id < 0)
+  const typed = Object.keys(counts).filter((size) => !sizes.some((s) => s.size === size))
+  const shown = [...sizes, ...typed.map((size, index) => ({ id: -1000 - index, size, stock: sizes[0]?.stock ?? null }))]
   const change = (size: string, delta: number) => {
     const next = Math.max(0, Math.min(500, (counts[size] ?? 0) + delta))
     onChange({ ...counts, [size]: next })
+  }
+  const addCustom = () => {
+    const size = customSize.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim().slice(0, 40)
+    if (!size) return
+    const existing = shown.find((s) => s.size.toLowerCase() === size.toLowerCase())
+    change(existing?.size ?? size, 1)
+    setCustomSize('')
   }
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-xs text-muted-foreground">المقاسات {label} — اضغطي + على كل مقاس بعدد القطع</p>
       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
-        {sizes.map((s) => {
+        {shown.map((s) => {
           const n = counts[s.size] ?? 0
           const soldOut = showStock && s.stock !== null && s.stock <= 0
           const atStock = showStock && s.stock !== null && n >= s.stock
@@ -596,6 +609,22 @@ function SizeCounts({
           )
         })}
       </div>
+      {allowCustom ? (
+        <div className="flex items-center gap-1.5">
+          <Input
+            aria-label={`مقاس آخر ${label}`.trim()}
+            placeholder="مقاس مش بالقائمة؟ اكتبيه (مثلاً 60)"
+            value={customSize}
+            onChange={(e) => setCustomSize(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom() } }}
+            className="h-9 flex-1 text-sm"
+          />
+          <Button type="button" variant="outline" size="sm" onClick={addCustom} disabled={!customSize.trim()}>
+            <Plus className="size-4" />
+            زيدي
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

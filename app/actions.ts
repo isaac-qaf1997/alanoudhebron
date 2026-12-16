@@ -8,7 +8,7 @@ import { db } from '@/lib/db'
 import { adjustOrderStock, InventoryError, type Tx } from '@/lib/inventory'
 import { buildPackageContents } from '@/lib/shipping/package-contents'
 import { isProductCategory } from '@/lib/categories'
-import { parseSizeOptions, cleanSizeOptions, isSizeOption } from '@/lib/size-options'
+import { parseSizeOptions, cleanSizeOptions } from '@/lib/size-options'
 import {
   couriers,
   coupons,
@@ -558,7 +558,7 @@ async function priceAndReserveLines(tx: Tx, items: ParsedLines['items'], exchang
     const options = sizes.length ? [] : cleanSizeOptions(getModel(mid).sizeOptions)
     if ((sizes.length || options.length) && !sizeName) throw new UserError(`اختاري المقاس للون ${color.color} من ${getModel(mid).name}`)
     if (!sizes.length && !options.length && sizeName) throw new UserError(`هذا اللون لا يحتوي على مقاسات: ${getModel(mid).name} — ${color.color}`)
-    if (options.length && !isSizeOption(options, sizeName)) throw new UserError('المقاس المحدد غير موجود لهذا الموديل')
+    // Staff may type a size outside the product's list (a customer asking for 60, say); stock stays on the colour.
     const size = sizeName && sizes.length ? sizes.find((s) => s.size === sizeName) : null
     if (sizeName && sizes.length && !size) throw new UserError('المقاس المحدد غير موجود لهذا اللون')
     return { color, size }
