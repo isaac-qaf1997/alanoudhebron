@@ -3,8 +3,6 @@
 // The sizes on the site are Gulf sizes (44–60). Each size is also known by a number (0–8),
 // a letter (XS–5XL) and a European size (36–52); all of them name the same row.
 export const SIZE_GUIDE_CATEGORIES = ['أثواب', 'فستان تطريز', 'عبايات']
-export const SIZE_GUIDE_LENGTH = 150
-export const SIZE_GUIDE_SLEEVE = 'من 59 لـ 62'
 
 export type SizeGuideRow = { gulf: string; number: string; letter: string; european: string; chestFlat: string; chest: number; hip: number }
 

@@ -2,7 +2,8 @@
 
 import { Ruler, X } from 'lucide-react'
 import { useRef } from 'react'
-import { SIZE_GUIDE_LENGTH, SIZE_GUIDE_SLEEVE, type sizeGuideRows } from '@/lib/size-guide'
+import { whatsAppLink } from '@/lib/constants'
+import type { sizeGuideRows } from '@/lib/size-guide'
 
 /** An embroidered thobe laid flat, measured straight across from armpit to armpit. */
 function FlatThobeDrawing() {
@@ -13,7 +14,7 @@ function FlatThobeDrawing() {
       <path d={outline} className="fill-[#3a2f24]" />
       {/* chest panel and hem band */}
       <path d="M60 20h20v24H60z" className="fill-[#5b4630]" />
-      <path d="M62 24l4 4-4 4M78 24l-4 4 4 4M66 36l4-4 4 4M66 40h8" fill="none" strokeWidth="1.4" className="stroke-gold-light" />
+      <path d="M70 23l5 5-5 5-5-5zM70 33l5 5-5 5-5-5z" fill="none" strokeWidth="1.4" className="stroke-gold-light" />
       <path d="M33 146h74l1 6H32z" className="fill-[#5b4630]" />
       <path d="M38 149h4M48 149h4M58 149h4M68 149h4M78 149h4M88 149h4M98 149h4" strokeWidth="2" className="stroke-gold-light" />
       <path d={outline} fill="none" strokeWidth="2" strokeLinejoin="round" className="stroke-sand" />
@@ -80,8 +81,8 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
           <p className="text-center text-sm text-sand">اختاري طريقة وحدة، وقارني قياسك مع العمود اللي إلها بالجدول</p>
           <div className="grid grid-cols-2 gap-3">
             {[
-              { n: '١', title: 'عرض الصدر', sub: 'من ثوب عندك', text: 'افردي ثوب على قدّك وقيسي من إبط لإبط.', drawing: <FlatThobeDrawing /> },
-              { n: '٢', title: 'محيط الصدر', sub: 'على جسمك', text: 'لفّي المتر حول أعرض نقطة بالصدر بدون شد.', drawing: <BodyTapeDrawing /> },
+              { n: '١', title: 'عرض الصدر', sub: 'من ثوب عندك', text: 'جيبي ثوب بيجي عليكِ مزبوط، افرديه على سطح مستوي، وقيسي بخط مستقيم من تحت الإبط للإبط.', drawing: <FlatThobeDrawing /> },
+              { n: '٢', title: 'محيط الصدر', sub: 'على جسمك', text: 'لفّي المتر حول أعرض نقطة بالصدر بدون شد، واختاري المقاس اللي أكبر من قياسك بشوي.', drawing: <BodyTapeDrawing /> },
             ].map((way) => (
               <figure key={way.n} className="rounded-2xl border border-gold/20 bg-ink-2 p-3">
                 <div className="flex items-center gap-2">
@@ -124,11 +125,20 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
             </table>
           </div>
 
-          <ul className="space-y-1 text-xs leading-6 text-sand">
-            <li>• كل القياسات بالسنتيمتر.</li>
-            <li>• طول الثوب {SIZE_GUIDE_LENGTH} سم، وطول الكم {SIZE_GUIDE_SLEEVE} سم.</li>
-            <li>• محتارة بين مقاسين؟ راسلينا على واتساب ومنساعدك.</li>
-          </ul>
+          <p className="text-center text-xs text-sand">كل القياسات بالسنتيمتر</p>
+
+          <div className="rounded-2xl border border-gold/20 bg-ink-2 p-4 text-center">
+            <p className="text-sm font-semibold">محتارة بين مقاسين؟</p>
+            <p className="mt-1 text-xs text-sand">ابعتيلنا قياسك ومنساعدك تختاري المقاس الصح</p>
+            <a
+              href={whatsAppLink('مرحبا، بدي مساعدة باختيار المقاس')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex items-center justify-center rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1ebe5a]"
+            >
+              اسألينا على واتساب
+            </a>
+          </div>
         </div>
       </dialog>
     </>
