@@ -112,7 +112,7 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
                   <tr key={row.gulf} className="odd:bg-white/[0.03] even:bg-white/[0.08]">
                     <th scope="row" className="py-2 leading-tight">
                       <span className="block text-base font-bold text-gold-light">{row.european}</span>
-                      <span className="block text-[11px] font-normal text-sand">نمرة {row.number}</span>
+                      <span className="block text-[11px] font-normal text-sand">نمرة {row.number} · {row.letter}</span>
                     </th>
                     <td className="py-2.5">{row.chestFlat}</td>
                     <td className="py-2.5">{row.chest}</td>
@@ -125,7 +125,7 @@ export function SizeGuide({ rows }: { rows: ReturnType<typeof sizeGuideRows> }) 
 
           <ul className="space-y-1 text-xs leading-6 text-sand">
             <li>• كل القياسات بالسنتيمتر، وهي قياس الثوب نفسه.</li>
-            <li>• المقاسات بالجدول أوروبية، وتحت كل مقاس النمرة المقابلة إله.</li>
+            <li>• المقاسات بالجدول أوروبية، وتحت كل مقاس النمرة والحرف المقابلين إله.</li>
             <li>• طول الثوب {SIZE_GUIDE_LENGTH} سم، وطول الكم {SIZE_GUIDE_SLEEVE} سم.</li>
             <li>• محتارة بين مقاسين؟ راسلينا على واتساب ومنساعدك.</li>
           </ul>
