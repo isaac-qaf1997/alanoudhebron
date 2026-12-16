@@ -1,93 +1,132 @@
-import { Ruler } from 'lucide-react'
+'use client'
+
+import { Ruler, X } from 'lucide-react'
+import { useRef } from 'react'
 import { SIZE_GUIDE_LENGTH, SIZE_GUIDE_SLEEVE, type SIZE_GUIDE } from '@/lib/size-guide'
 
-/** A body with a tape around the fullest part of the chest. */
-function BodyTapeDrawing() {
-  return (
-    <svg viewBox="0 0 120 96" className="mx-auto h-28 w-auto" aria-hidden="true">
-      <path d="M48 8c0 8 5 13 12 13s12-5 12-13" fill="none" stroke="currentColor" strokeWidth="2" className="text-sand" />
-      <path
-        d="M30 30c6-6 14-8 18-9 3 4 7 6 12 6s9-2 12-6c4 1 12 3 18 9l4 60H26z"
-        fill="currentColor"
-        className="text-gold/10"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path d="M30 30c6-6 14-8 18-9 3 4 7 6 12 6s9-2 12-6c4 1 12 3 18 9l4 60H26z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" className="text-sand" />
-      <ellipse cx="60" cy="46" rx="33" ry="7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeDasharray="5 4" className="text-gold" />
-      <path d="M88 44l6 2-6 3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-gold" />
-    </svg>
-  )
-}
-
-/** A long thobe laid flat, measured straight across under the arms and at the hips. */
+/** An embroidered thobe laid flat, measured straight across from armpit to armpit. */
 function FlatThobeDrawing() {
-  const outline = 'M48 6h24l9 4 25 40-9 5-19-28v91l6 18H36l6-18V27L23 55l-9-5 25-40z'
+  const outline =
+    'M56 10Q70 21 84 10L97 14Q105 18 109 28L127 86L113 92L97 48L96 54Q101 104 111 158L29 158Q39 104 44 54L43 48L27 92L13 86L31 28Q35 18 43 14Z'
   return (
-    <svg viewBox="0 0 120 140" className="mx-auto h-28 w-auto" aria-hidden="true">
-      <path d={outline} fill="currentColor" className="text-gold/10" />
-      <path d={outline} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" className="text-sand" />
-      <path d="M52 6c2 7 14 7 16 0" fill="none" stroke="currentColor" strokeWidth="2" className="text-sand" />
-      <path d="M43 34h34M43 34l4-3M43 34l4 3M77 34l-4-3M77 34l-4 3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="text-gold" />
-      <path d="M43 76h34M43 76l4-3M43 76l4 3M77 76l-4-3M77 76l-4 3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="text-gold-light" />
+    <svg viewBox="0 0 140 168" className="mx-auto h-36 w-auto" aria-hidden="true">
+      <path d={outline} className="fill-[#3a2f24]" />
+      {/* chest panel and hem band */}
+      <path d="M60 20h20v24H60z" className="fill-[#5b4630]" />
+      <path d="M62 24l4 4-4 4M78 24l-4 4 4 4M66 36l4-4 4 4M66 40h8" fill="none" strokeWidth="1.4" className="stroke-gold-light" />
+      <path d="M33 146h74l1 6H32z" className="fill-[#5b4630]" />
+      <path d="M38 149h4M48 149h4M58 149h4M68 149h4M78 149h4M88 149h4M98 149h4" strokeWidth="2" className="stroke-gold-light" />
+      <path d={outline} fill="none" strokeWidth="2" strokeLinejoin="round" className="stroke-sand" />
+      {/* measuring line */}
+      <path d="M45 52h50" strokeWidth="1" strokeDasharray="3 3" className="stroke-gold" />
+      <path d="M47 52h46M47 52l5-4M47 52l5 4M93 52l-5-4M93 52l-5 4" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="stroke-gold" />
+      <circle cx="45" cy="52" r="2.5" className="fill-gold" />
+      <circle cx="95" cy="52" r="2.5" className="fill-gold" />
     </svg>
   )
 }
 
-/** A fold-out guide under the size buttons: how to measure, then the measurements per size. */
-export function SizeGuide({ rows }: { rows: typeof SIZE_GUIDE }) {
-  if (!rows.length) return null
+/** Shoulders and chest with a tape measure going around the fullest part of the chest. */
+function BodyTapeDrawing() {
+  const body = 'M58 6h24v14Q84 24 100 28Q118 33 121 52L126 120H108L104 64V120H36V64L32 120H14L19 52Q22 33 40 28Q56 24 58 20Z'
   return (
-    <details className="group rounded-xl border border-gold/20 bg-ink-2">
-      <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-sm font-semibold text-gold-light [&::-webkit-details-marker]:hidden">
+    <svg viewBox="0 0 140 168" className="mx-auto h-36 w-auto" aria-hidden="true">
+      <g transform="translate(0 24)">
+        <path d={body} className="fill-[#3a2f24]" />
+        <path d={body} fill="none" strokeWidth="2" strokeLinejoin="round" className="stroke-sand" />
+        <path d="M36 64Q36 48 40 40M104 64Q104 48 100 40" fill="none" strokeWidth="1.5" className="stroke-sand/60" />
+        {/* tape: back half dashed, front half solid */}
+        <path d="M34 66Q70 52 106 66" fill="none" strokeWidth="2.5" strokeDasharray="4 4" className="stroke-gold/70" />
+        <path d="M34 66Q70 84 106 66" fill="none" strokeWidth="4" strokeLinecap="round" className="stroke-gold" />
+        <path d="M44 72v3M54 76v3M64 78v3M76 78v3M86 76v3M96 72v3" strokeWidth="1.5" className="stroke-ink" />
+      </g>
+    </svg>
+  )
+}
+
+/** A size-guide button that opens the guide as a sheet from the bottom of the screen. */
+export function SizeGuide({ rows }: { rows: typeof SIZE_GUIDE }) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  if (!rows.length) return null
+  const close = () => dialogRef.current?.close()
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => dialogRef.current?.showModal()}
+        className="inline-flex items-center gap-2 text-sm font-semibold text-gold-light underline decoration-gold/40 underline-offset-4 hover:text-gold"
+      >
         <Ruler className="size-4" aria-hidden="true" />
-        دليل المقاسات
-        <span className="ms-auto text-xs font-normal text-sand group-open:hidden">اضغطي للعرض</span>
-      </summary>
-      <div className="space-y-3 px-3 pb-3">
-        <p className="text-xs text-sand">كيف بتعرفي مقاسك؟ اختاري طريقة وحدة منهم:</p>
-        <div className="grid grid-cols-2 gap-2">
-          <figure className="rounded-xl border border-gold/15 bg-ink p-3 text-center">
-            <FlatThobeDrawing />
-            <figcaption className="mt-2 space-y-1">
-              <span className="block text-sm font-semibold text-ivory">١. من ثوب عندك</span>
-              <span className="block text-xs leading-5 text-sand">افردي ثوب بيجي عليكِ مزبوط على الطاولة، وقيسي بخط مستقيم من تحت الإبط للإبط. قارني الرقم مع عمود «عرض الصدر».</span>
-            </figcaption>
-          </figure>
-          <figure className="rounded-xl border border-gold/15 bg-ink p-3 text-center">
-            <BodyTapeDrawing />
-            <figcaption className="mt-2 space-y-1">
-              <span className="block text-sm font-semibold text-ivory">٢. على جسمك</span>
-              <span className="block text-xs leading-5 text-sand">لفّي متر الخياطة حول أعرض نقطة بالصدر بدون شد، واختاري المقاس اللي «محيط الصدر» تبعه أكبر من قياسك بشوي.</span>
-            </figcaption>
-          </figure>
+        دليل المقاسات — كيف أعرف مقاسي؟
+      </button>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="size-guide-title"
+        onClick={(event) => { if (event.target === event.currentTarget) close() }}
+        className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-gold/25 bg-ink p-0 text-ivory backdrop:bg-black/70 sm:m-auto sm:max-w-lg sm:rounded-3xl"
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gold/15 bg-ink/95 px-5 py-4 backdrop-blur">
+          <h2 id="size-guide-title" className="flex items-center gap-2 text-lg font-bold text-gold-light">
+            <Ruler className="size-5" aria-hidden="true" />
+            دليل المقاسات
+          </h2>
+          <button type="button" onClick={close} aria-label="إغلاق" className="grid size-9 place-items-center rounded-full bg-white/10 text-ivory hover:bg-white/20">
+            <X className="size-5" aria-hidden="true" />
+          </button>
         </div>
-        <table className="w-full text-center text-sm tabular-nums">
-          <thead>
-            <tr className="border-b border-gold/20 text-xs text-sand">
-              <th scope="col" className="py-2 font-medium">المقاس</th>
-              <th scope="col" className="py-2 font-medium">عرض الصدر<span className="block text-[10px]">(طريقة ١)</span></th>
-              <th scope="col" className="py-2 font-medium">محيط الصدر<span className="block text-[10px]">(طريقة ٢)</span></th>
-              <th scope="col" className="py-2 font-medium">محيط الورك</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.size} className="border-b border-gold/10 last:border-0">
-                <th scope="row" className="py-2 font-semibold text-gold-light">{row.size}</th>
-                <td className="py-2 text-ivory">{row.chestFlat}</td>
-                <td className="py-2 text-ivory">{row.chest}</td>
-                <td className="py-2 text-ivory">{row.hip}</td>
-              </tr>
+
+        <div className="space-y-5 p-5">
+          <p className="text-center text-sm text-sand">اختاري طريقة وحدة، وقارني قياسك مع العمود اللي إلها بالجدول</p>
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { n: '١', title: 'عرض الصدر', sub: 'من ثوب عندك', text: 'افردي ثوب على قدّك وقيسي من إبط لإبط.', drawing: <FlatThobeDrawing /> },
+              { n: '٢', title: 'محيط الصدر', sub: 'على جسمك', text: 'لفّي المتر حول أعرض نقطة بالصدر بدون شد.', drawing: <BodyTapeDrawing /> },
+            ].map((way) => (
+              <figure key={way.n} className="rounded-2xl border border-gold/20 bg-ink-2 p-3">
+                <div className="flex items-center gap-2">
+                  <span className="grid size-6 place-items-center rounded-full bg-gold text-xs font-bold text-ink">{way.n}</span>
+                  <span>
+                    <span className="block text-sm font-bold leading-tight">{way.title}</span>
+                    <span className="block text-[11px] text-sand">{way.sub}</span>
+                  </span>
+                </div>
+                <div className="my-2 rounded-xl bg-black/20 py-2">{way.drawing}</div>
+                <figcaption className="text-xs leading-5 text-sand">{way.text}</figcaption>
+              </figure>
             ))}
-          </tbody>
-        </table>
-        <p className="text-xs leading-6 text-sand">
-          كل القياسات بالسنتيمتر، وهي قياس الثوب نفسه. الطول {SIZE_GUIDE_LENGTH} سم لكل المقاسات، وطول الكم {SIZE_GUIDE_SLEEVE} سم.
-          إذا محتارة بين مقاسين، راسلينا على واتساب ومنساعدك.
-        </p>
-      </div>
-    </details>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-gold/25">
+            <table className="w-full text-center text-sm tabular-nums">
+              <thead className="bg-gold text-ink">
+                <tr>
+                  <th scope="col" className="px-1 py-2.5 font-bold">المقاس</th>
+                  <th scope="col" className="px-1 py-2.5 font-bold">عرض الصدر<span className="block text-[10px] font-medium opacity-75">طريقة ١</span></th>
+                  <th scope="col" className="px-1 py-2.5 font-bold">محيط الصدر<span className="block text-[10px] font-medium opacity-75">طريقة ٢</span></th>
+                  <th scope="col" className="px-1 py-2.5 font-bold">محيط الورك</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.size} className="odd:bg-white/[0.03] even:bg-white/[0.08]">
+                    <th scope="row" className="py-2.5 text-base font-bold text-gold-light">{row.size}</th>
+                    <td className="py-2.5">{row.chestFlat}</td>
+                    <td className="py-2.5">{row.chest}</td>
+                    <td className="py-2.5">{row.hip}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="space-y-1 text-xs leading-6 text-sand">
+            <li>• كل القياسات بالسنتيمتر، وهي قياس الثوب نفسه.</li>
+            <li>• طول الثوب {SIZE_GUIDE_LENGTH} سم، وطول الكم {SIZE_GUIDE_SLEEVE} سم.</li>
+            <li>• محتارة بين مقاسين؟ راسلينا على واتساب ومنساعدك.</li>
+          </ul>
+        </div>
+      </dialog>
+    </>
   )
 }
