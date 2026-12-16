@@ -2,9 +2,9 @@
 // Only shopping events with product ids and prices are sent; never names, phones or addresses.
 export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || '992647523566769'
 
-// Fire only on the live store, never on previews, local tests or the dashboard.
+// Fire only on the official store domain, never on vercel.app addresses, previews, local tests or the dashboard.
 // NEXT_PUBLIC_META_PIXEL_HOSTS (comma separated) replaces the list, e.g. for a new domain.
-const LIVE_HOSTS = (process.env.NEXT_PUBLIC_META_PIXEL_HOSTS || 'alanoudhebron.vercel.app,project-mohamd5.vercel.app,alanoudhebron.ps,www.alanoudhebron.ps')
+const LIVE_HOSTS = (process.env.NEXT_PUBLIC_META_PIXEL_HOSTS || 'alanoudhebron.ps,www.alanoudhebron.ps')
   .split(',').map((host) => host.trim()).filter(Boolean)
 const PRIVATE_PATHS = ['/admin', '/orders', '/inventory', '/shipping', '/coupons', '/ads', '/users', '/delivery-sheet', '/staff', '/login', '/setup', '/api']
 
