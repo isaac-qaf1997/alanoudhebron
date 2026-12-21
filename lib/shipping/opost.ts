@@ -5,6 +5,9 @@ import { couriers, orderExchanges, orderItems, orders } from '@/lib/db/schema'
 import { buildPackageContents, courierDescription } from '@/lib/shipping/package-contents'
 
 const BASE = 'https://o.opost.ps'
+// Opost rejects a larger package count ("The selected quantity is invalid": 10 was accepted, 15 refused).
+// The real piece count still goes to the driver in items_description ("عدد …").
+const OPOST_MAX_QUANTITY = 10
 const BUSINESS_ID = process.env.OPOST_BUSINESS_ID || '586'
 const BUSINESS_ADDRESS_ID = process.env.OPOST_BUSINESS_ADDRESS_ID || '588'
 const SHIPMENT_TYPE_ID = process.env.OPOST_SHIPMENT_TYPE_ID || '1'
@@ -154,7 +157,7 @@ export async function dispatchOpostShipment(orderId: number) {
     form.set('consignee[area]', location.areaId)
     form.set('consignee[address]', order.address || order.area)
     form.set('shipment_types[0][id]', SHIPMENT_TYPE_ID)
-    form.set('quantity', String(quantity))
+    form.set('quantity', String(Math.min(quantity, OPOST_MAX_QUANTITY)))
     // Opost shows this as the package contents; the delivery note rides along after it.
     form.set('items_description', courierDescription(buildPackageContents(items, exchangeItems), order.notes))
     // Exchange: Opost's "يوجد تبديل" switch and its "ملاحظات الإرجاع" field list the pieces the driver collects.
